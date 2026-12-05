@@ -411,17 +411,13 @@ if(typeof BUILDERS!=="undefined") route();
 (function(){
   var btn=$("#menuBtn"), menu=$("#mobileMenu");
   if(!btn||!menu) return;
-  var langSel=$("#menuLangSelect"), mainSel=$("#langSelect"), lastFocus=null;
-  if(langSel && typeof LOCALES!=="undefined"){
-    LOCALES.forEach(function(l){ var o=document.createElement("option"); o.value=l[0]; o.textContent=l[2]; langSel.appendChild(o); });
-    langSel.value=curLang;
-    langSel.addEventListener("change", function(){ if(mainSel){ mainSel.value=langSel.value; mainSel.dispatchEvent(new Event("change")); } });
-    if(mainSel) mainSel.addEventListener("change", function(){ langSel.value=mainSel.value; });
-  }
+  var lastFocus=null;
+  var mmLangBtn=$("#mmLangBtn");
+  if(mmLangBtn) mmLangBtn.addEventListener("click", function(){ if(typeof openLangPicker==="function") openLangPicker(mmLangBtn); });
   function syncLabels(){
     var map={mNavLive:"#navLive",mNavAll:"#navAll",mNavRecent:"#navRecent",mNavFav:"#navFav",mNavHow:"#navRoad"};
     Object.keys(map).forEach(function(id){ var src=$(map[id]), dst=$("#"+id); if(src&&dst) dst.textContent=src.textContent; });
-    if(langSel) langSel.value=curLang;
+    if(typeof syncLangPicker==="function") syncLangPicker();
     var th=$("#menuThemeToggle");
     if(th) th.textContent=document.documentElement.getAttribute("data-theme")==="dark"?"Light mode":"Dark mode";
   }

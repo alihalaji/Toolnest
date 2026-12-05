@@ -201,7 +201,7 @@ function applyLocale(){
   setText("#dlSitemap", L("dlSitemap")); setText("#dlRobots", L("dlRobots")); setText("#cpHreflang", L("cpHreflang"));
   var sms = $("#smSearch"); if(sms) sms.placeholder = L("smPh");
   var sml = $("#smLang"); if(sml && sml.options.length) sml.options[0].textContent = L("allLangs");
-  var lsel = $("#langSelect"); if(lsel) lsel.value = curLang;
+  if(typeof syncLangPicker==="function") syncLangPicker();
   rebuildDirCat(); renderLiveCards(); renderDirectory(); renderBento10(); renderRoad10(); renderLangGrid(); renderSM();
   if(currentTool){
     var t = currentTool;
@@ -332,10 +332,6 @@ function syncNav(page){
     });
   });
   SM_URLS = allURLs();
-  var lsel = $("#langSelect");
-  LOCALES.forEach(function(l){ var o = document.createElement("option"); o.value = l[0]; o.textContent = l[2]; lsel.appendChild(o); });
-  lsel.value = curLang;
-  lsel.addEventListener("change", function(){ location.hash = viewHashFor(lsel.value); });
   var sml = $("#smLang");
   LOCALES.forEach(function(l){ var o = document.createElement("option"); o.value = l[0]; o.textContent = l[2]+" ("+l[0]+")"; sml.appendChild(o); });
   $("#smSearch").addEventListener("input", function(){ smLimit = 80; renderSM(); });
