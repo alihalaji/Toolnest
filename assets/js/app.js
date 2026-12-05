@@ -1,0 +1,402 @@
+/* Toolnest — App core — DOM helpers, search, command palette, favourites/recents,
+   directory, drop zone, routing. Runs at load, as in the single-file app.
+   Split from the single-file app. Code moved verbatim, not rewritten.
+   Classic scripts, loaded in order by index.html; globals are shared.
+*/
+"use strict";
+
+
+/* ================= HELPERS ================= */
+function $(s, r){ return (r||document).querySelector(s); }
+
+function $all(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+
+function el(tag, cls, html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+function fmtBytes(n){ if(n==null||isNaN(n)) return "—"; if(n<1024) return n+" B"; if(n<1048576) return (n/1024).toFixed(1)+" KB"; return (n/1048576).toFixed(2)+" MB"; }
+
+var toastTimer=null;
+
+function toast(msg){ var t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("show"); },2400); }
+
+function copyText(txt, msg){
+  function done(){ toast(msg||"Copied to clipboard"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, function(){ fallback(); }); } else fallback();
+  function fallback(){ var ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy failed — select and copy manually"); } document.body.removeChild(ta); }
+}
+
+function download(blob, name){ var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },600); }
+
+function downloadText(text, name, type){ download(new Blob([text],{type:type||"text/plain;charset=utf-8"}), name); }
+
+function msg(box, kind, text){ box.className="msg "+kind; box.textContent=text; box.hidden=false; }
+
+function hideMsg(box){ box.hidden=true; }
+
+
+/* ================= STATE (session only, in memory) ================= */
+var favs = {};
+        /* slug -> true */
+var recent = [];
+      /* slugs, most recent first */
+var liveFilter = "all";
+
+
+/* ================= THEME ================= */
+(function(){
+  var saved=null;
+  function apply(dark){ document.documentElement.setAttribute("data-theme", dark?"dark":"light"); }
+  var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  apply(prefersDark);
+  $("#themeToggle").addEventListener("click", function(){
+    var cur = document.documentElement.getAttribute("data-theme")==="dark";
+    apply(!cur); toast(!cur ? "Dark mode on" : "Light mode on");
+  });
+})();
+
+
+/* ================= SEARCH ================= */
+function searchTools(q, limit){
+  q=(q||"").trim().toLowerCase(); limit=limit||8;
+  var pool=[];
+  TOOLS.forEach(function(t){ pool.push({slug:t.slug, name:locName(t), desc:t.desc, cat:t.cat, live:true, kw:t.kw+" "+t.name}); });
+  DIRECTORY.forEach(function(d){ if(!TOOLMAP[d[0]]) pool.push({slug:d[0], name:locTitle(d[0]), desc:CATS[d[1][0]]?locCat(d[1][0])+" · "+L("toolsWord"):"", cat:d[1][0]||"utilities", live:false, kw:d[0].replace(/-/g," ")}); });
+  if(!q) return pool.filter(function(p){return p.live;}).slice(0,limit);
+  var scored=[];
+  pool.forEach(function(p){
+    var hay=(p.name+" "+p.slug.replace(/-/g," ")+" "+(p.kw||"")+" "+p.desc).toLowerCase(), s=0;
+    if(p.name.toLowerCase()===q) s+=100;
+    if(p.name.toLowerCase().indexOf(q)===0) s+=50;
+    if(p.name.toLowerCase().indexOf(q)>-1) s+=30;
+    if(p.slug.replace(/-/g," ").indexOf(q)>-1) s+=20;
+    q.split(/\s+/).forEach(function(w){ if(w && hay.indexOf(w)>-1) s+=6; });
+    if(p.live) s+=3;
+    if(s>0) scored.push({p:p,s:s});
+  });
+  scored.sort(function(a,b){ return b.s-a.s; });
+  return scored.slice(0,limit).map(function(x){ return x.p; });
+}
+
+function resultRow(item){
+  var b=el("button","result-row");
+  b.type="button";
+  b.innerHTML='<span class="cat-dot" style="background:'+CATS[item.cat].color+'"></span>'+
+    '<span><span class="rr-name">'+esc(item.name)+'</span><br/><span class="rr-desc">'+esc(item.desc)+'</span></span>'+
+    '<span class="rr-meta">'+(item.live?'<span class="chip live"><span class="dot"></span>'+L("live")+'</span>':'<span class="chip">ROADMAP</span>')+'<span class="chip">'+esc(locCat(item.cat))+'</span></span>';
+  b.addEventListener("click", function(){ openSearchItem(item); });
+  return b;
+}
+
+function openSearchItem(item){
+  closePalette();
+  if(item.live){ location.hash=toolHash(item.slug); }
+  else { location.hash="#/"+langPrefix()+"tools"; setTimeout(function(){ var ds=$("#dirSearch"); if(ds) ds.value=item.name; renderDirectory(); },80); }
+}
+
+
+/* hero search */
+(function(){
+  var input=$("#heroSearch"), box=$("#heroResults"), sel=-1, items=[];
+  function render(){
+    items=searchTools(input.value, 7); sel=-1;
+    box.innerHTML="";
+    if(!input.value.trim()){ box.hidden=true; return; }
+    if(!items.length){ box.appendChild(el("div","result-row",'<span style="padding:4px 2px;color:var(--ink2)">No tools match “'+esc(input.value)+'” yet — try “pdf”, “json” or “image”.</span>')); box.hidden=false; return; }
+    items.forEach(function(it){ box.appendChild(resultRow(it)); });
+    box.hidden=false;
+  }
+  input.addEventListener("input", render);
+  input.addEventListener("focus", render);
+  input.addEventListener("keydown", function(e){
+    var rows=$all(".result-row", box);
+    if(e.key==="ArrowDown"){ e.preventDefault(); sel=Math.min(sel+1, rows.length-1); }
+    else if(e.key==="ArrowUp"){ e.preventDefault(); sel=Math.max(sel-1, 0); }
+    else if(e.key==="Enter"){ e.preventDefault(); if(items[sel]||items[0]) openSearchItem(items[sel]||items[0]); return; }
+    else if(e.key==="Escape"){ box.hidden=true; return; } else return;
+    rows.forEach(function(r,i){ r.classList.toggle("sel", i===sel); });
+  });
+  document.addEventListener("click", function(e){ if(!box.contains(e.target) && e.target!==input) box.hidden=true; });
+  $("#heroGo").addEventListener("click", function(){ var it=searchTools(input.value,1)[0]; if(it) openSearchItem(it); else toast("No match — try the directory below"); });
+  $all(".quick-row button").forEach(function(b){ b.addEventListener("click", function(){ input.value=b.getAttribute("data-q"); render(); input.focus(); }); });
+})();
+
+
+/* ================= COMMAND PALETTE ================= */
+var palSel=0, palItems=[];
+
+function openPalette(){ var p=$("#palette"); p.hidden=false; $("#paletteInput").value=""; renderPalette(""); setTimeout(function(){ $("#paletteInput").focus(); },30); document.body.style.overflow="hidden"; }
+
+function closePalette(){ $("#palette").hidden=true; document.body.style.overflow=""; }
+
+function renderPalette(q){
+  palItems=searchTools(q, 9); palSel=0;
+  var list=$("#paletteList"); list.innerHTML="";
+  if(!palItems.length){ list.appendChild(el("div","result-row",'<span style="padding:4px 2px;color:var(--ink2)">No tools match. Live tools are marked LIVE; everything else is on the roadmap.</span>')); return; }
+  palItems.forEach(function(it,i){ var r=resultRow(it); if(i===palSel) r.classList.add("sel"); list.appendChild(r); });
+}
+
+$("#openPalette").addEventListener("click", openPalette);
+
+$("#paletteInput").addEventListener("input", function(){ renderPalette(this.value); });
+
+$("#paletteInput").addEventListener("keydown", function(e){
+  var rows=$all(".result-row", $("#paletteList"));
+  if(e.key==="ArrowDown"){ e.preventDefault(); palSel=Math.min(palSel+1, rows.length-1); }
+  else if(e.key==="ArrowUp"){ e.preventDefault(); palSel=Math.max(palSel-1, 0); }
+  else if(e.key==="Enter"){ e.preventDefault(); if(palItems[palSel]) openSearchItem(palItems[palSel]); return; }
+  else return;
+  rows.forEach(function(r,i){ r.classList.toggle("sel", i===palSel); });
+});
+
+$("#palette").addEventListener("click", function(e){ if(e.target===this) closePalette(); });
+
+document.addEventListener("keydown", function(e){
+  if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); $("#palette").hidden ? openPalette() : closePalette(); }
+  if(e.key==="Escape" && !$("#palette").hidden) closePalette();
+});
+
+
+/* ================= HOME: LIVE CARDS ================= */
+function starSVG(on){ return '<svg viewBox="0 0 24 24" fill="'+(on?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7Z"/></svg>'; }
+
+function toolCard(t){
+  var card=el("article","tcard");
+  var isFav=!!favs[t.slug];
+  card.innerHTML=
+    '<button class="star-btn'+(isFav?" on":"")+'" type="button" aria-label="'+(isFav?"Remove":"Add")+' '+esc(t.name)+' '+(isFav?"from":"to")+' favourites" title="Favourite (this session)">'+starSVG(isFav)+'</button>'+
+    '<div class="tc-top"><span class="tc-icon" style="background:'+CATS[t.cat].tint+'">'+ICONS[t.icon]+'</span></div>'+
+    '<h3>'+esc(locName(t))+'</h3><p>'+esc(t.desc)+'</p>'+
+    '<div class="tc-foot"><span class="chip live"><span class="dot"></span>'+L("live")+'</span><span class="chip"><span class="cat-dot" style="background:'+CATS[t.cat].color+'"></span>'+esc(locCat(t.cat))+'</span><span class="tc-open">'+esc(L("openTool"))+'</span></div>';
+  card.addEventListener("click", function(){ location.hash=toolHash(t.slug); });
+  card.setAttribute("tabindex","0"); card.setAttribute("role","link"); card.setAttribute("aria-label", t.name+" — open tool");
+  card.addEventListener("keydown", function(e){ if(e.key==="Enter"){ location.hash=toolHash(t.slug); } });
+  $(".star-btn", card).addEventListener("click", function(e){ e.stopPropagation(); toggleFav(t.slug); });
+  return card;
+}
+
+function toggleFav(slug){
+  if(favs[slug]){ delete favs[slug]; toast("Removed from favourites"); } else { favs[slug]=true; toast("Added to favourites — kept for this session"); }
+  renderLiveCards(); syncToolFav();
+}
+
+function renderLiveCards(){
+  var wrap=$("#collectionCards"), empty=$("#collectionEmpty");
+  if(!wrap) return;
+  wrap.innerHTML="";
+  var list=[];
+  if(liveFilter==="fav") list=TOOLS.filter(function(t){ return favs[t.slug]; });
+  else if(liveFilter==="recent") list=recent.map(function(s){ return TOOLMAP[s]; }).filter(Boolean);
+  list.forEach(function(t){ wrap.appendChild(toolCard(t)); });
+  if(empty){
+    if(!list.length){
+      empty.hidden=false;
+      empty.textContent = liveFilter==="fav" ? "No favorites yet — tap the star on any tool card and it will live here for this session." : "Nothing here yet — tools you open show up here for this session.";
+    } else empty.hidden=true;
+  }
+}
+
+$all(".seg button").forEach(function(b){ b.addEventListener("click", function(){
+  $all(".seg button").forEach(function(x){ x.setAttribute("aria-pressed","false"); });
+  b.setAttribute("aria-pressed","true"); liveFilter=b.getAttribute("data-filter"); renderLiveCards();
+}); });
+
+
+/* ================= HOME: BENTO ================= */
+(function(){
+  var bento=$("#bento");
+  CAT_ORDER.forEach(function(key, i){
+    var c=CATS[key];
+    var liveHere=TOOLS.filter(function(t){ return t.cat===key; }).length;
+    var card=el("button","cat-card"+(i<2?" big":""));
+    card.type="button";
+    card.innerHTML='<span class="cc-bar" style="background:'+c.color+'"></span><h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'</p>'+
+      '<span class="cc-meta"><span class="chip">'+CAT_LISTINGS[key]+' listings</span>'+(liveHere?'<span class="chip live"><span class="dot"></span>'+liveHere+' live now</span>':'<span class="chip">On the roadmap</span>')+'</span>';
+    card.addEventListener("click", function(){ location.hash = catHash(key); });
+    bento.appendChild(card);
+  });
+  var sel=$("#dirCat");
+  CAT_ORDER.forEach(function(key){ var o=document.createElement("option"); o.value=key; o.textContent=CATS[key].name+" ("+CAT_LISTINGS[key]+")"; sel.appendChild(o); });
+})();
+
+
+/* ================= HOME: DIRECTORY ================= */
+var dirLimit=60;
+
+function dirResults(){
+  var q=$("#dirSearch").value.trim().toLowerCase(), cat=$("#dirCat").value;
+  return DIRECTORY.filter(function(d){
+    if(cat && d[1].indexOf(cat)===-1) return false;
+    if(q && d[0].replace(/-/g," ").indexOf(q)===-1 && titleize(d[0]).toLowerCase().indexOf(q)===-1 && locTitle(d[0]).toLowerCase().indexOf(q)===-1) return false;
+    return true;
+  });
+}
+
+function renderDirectory(){
+  var res=dirResults(), list=$("#dirList"); list.innerHTML="";
+  $("#dirCount").textContent=res.length+" / 547 "+L("toolsWord");
+  res.slice(0, dirLimit).forEach(function(d){
+    var slug=d[0], live=!!TOOLMAP[slug], primary=d[1][0]||"utilities";
+    var row=el("div","dir-row");
+    row.innerHTML='<span class="cat-dot" style="background:'+(CATS[primary]?CATS[primary].color:"var(--ink3)")+'"></span><span class="dr-name">'+esc(locTitle(slug))+'</span>'+
+      '<span class="chip">'+esc(locCat(primary))+'</span>'+
+      (d[1].length>1?'<span class="chip more">+'+(d[1].length-1)+' more</span>':"");
+    if(live){ var b=el("button","dr-open",L("openTool")); b.type="button"; b.addEventListener("click", function(){ location.hash=toolHash(slug); }); row.appendChild(b); }
+    else row.appendChild(el("span","dr-soon","Planned — see roadmap"));
+    list.appendChild(row);
+  });
+  if(!res.length) list.appendChild(el("div","dir-row",'<span style="color:var(--ink2)">No tools match that search.</span>'));
+  if(res.length>dirLimit){
+    var more=el("button","dir-more","Show more — "+(res.length-dirLimit)+" remaining");
+    more.type="button";
+    more.addEventListener("click", function(){ dirLimit+=120; renderDirectory(); });
+    list.appendChild(more);
+  }
+}
+
+$("#dirSearch").addEventListener("input", function(){ dirLimit=60; renderDirectory(); });
+
+$("#dirCat").addEventListener("change", function(){ dirLimit=60; renderDirectory(); });
+
+
+/* ================= HOME: ROADMAP ================= */
+(function(){
+  var road=$("#road");
+  PHASES.forEach(function(p){
+    var row=el("div","road-row"+(p.now?" now":""));
+    row.innerHTML='<span class="ph">'+esc(p.n)+'</span><span><h3>'+esc(p.t)+'</h3><p>'+esc(p.d)+'</p></span>'+
+      (p.now?'<span class="chip live"><span class="dot"></span>YOU ARE HERE</span>':p.done?'<span class="chip">BUILT INTO THIS PAGE</span>':'<span class="chip">'+esc(p.c)+'</span>');
+    road.appendChild(row);
+  });
+})();
+
+
+/* ================= DROP ZONE ROUTING ================= */
+var droppedFile=null;
+
+var ROUTES = [
+ {test:function(f){ return /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(f.name); }, label:"an image", tools:["photo-editor","image-compress","image-convert","image-crop","image-resize","image-to-ascii"]},
+ {test:function(f){ return f.type==="application/pdf" || /\.pdf$/i.test(f.name); }, label:"a PDF", tools:["pdf-viewer","pdf-studio","pdf-inspector","pdf-merge","pdf-split","pdf-extract","pdf-rotate","pdf-to-text","pdf-to-png","pdf-word-counter"]},
+ {test:function(f){ return /\.enc$/i.test(f.name); }, label:"an encrypted Toolnest file", tools:["decrypt-file","pdf-change-password"]},
+ {test:function(f){ return /\.docx$/i.test(f.name); }, label:"a Word document", tools:["docx-to-pdf","file-inspector","file-type-detector"]},
+ {test:function(f){ return /\.pptx$/i.test(f.name); }, label:"a PowerPoint presentation", tools:["pptx-to-pdf","file-inspector","file-type-detector"]},
+ {test:function(f){ return /\.csv$/i.test(f.name) || f.type==="text/csv"; }, label:"a CSV file", tools:["csv-studio","csv-to-json","csv-analyzer","csv-cleaner","json-to-csv","csv-validator"]},
+ {test:function(f){ return /\.json$/i.test(f.name) || f.type==="application/json"; }, label:"a JSON file", tools:["json-studio","json-formatter","json-validator","json-viewer","json-to-csv","yaml-json"]},
+ {test:function(f){ return /\.tsv$/i.test(f.name); }, label:"a TSV file", tools:["tsv-to-csv","csv-studio","csv-analyzer"]},
+ {test:function(f){ return /\.(ya?ml)$/i.test(f.name); }, label:"a YAML file", tools:["yaml-json","json-studio","json-to-csv"]},
+ {test:function(f){ return /\.zip$/i.test(f.name) || f.type==="application/zip"; }, label:"a ZIP archive", tools:["zip-browser","zip-tool","zip-create","file-inspector"]},
+ {test:function(f){ return /^text\//.test(f.type) || /\.(txt|md)$/i.test(f.name); }, label:"a text file", tools:["word-counter","text-analyzer","markdown-editor","markdown-to-html","text-cleaner","find-replace","text-to-pdf","diff-checker"]}
+];
+
+function routeFile(file){
+  droppedFile=file;
+  var box=$("#routeBox");
+  var route=null;
+  for(var i=0;i<ROUTES.length;i++){ if(ROUTES[i].test(file)){ route=ROUTES[i]; break; } }
+  box.hidden=false;
+  if(!route){
+    box.innerHTML='<h4>“'+esc(file.name)+'” — '+fmtBytes(file.size)+'</h4><p>We don’t recognise this file type yet. The tools that handle it arrive in later phases — browse the directory below, or drop an image, PDF, CSV, JSON or text file.</p>';
+    return;
+  }
+  box.innerHTML='<h4>That’s '+esc(route.label)+': “'+esc(file.name)+'” ('+fmtBytes(file.size)+')</h4><p>Pick a tool — it opens with this file already loaded. Nothing was uploaded; the file stays in this tab.</p>';
+  var wrap=el("div","route-tools");
+  route.tools.forEach(function(slug){ var t=TOOLMAP[slug]; if(!t) return; var b=el("button","",""+esc(t.name)); b.type="button"; b.addEventListener("click", function(){ pendingFile={file:file, slug:slug}; location.hash=toolHash(slug); }); wrap.appendChild(b); });
+  box.appendChild(wrap);
+  box.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+var pendingFile=null;
+
+(function(){
+  var dz=$("#dropzone");
+  ["dragenter","dragover"].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add("drag"); }); });
+  ["dragleave","drop"].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove("drag"); }); });
+  dz.addEventListener("drop", function(e){ var f=e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if(f) routeFile(f); });
+  $("#dzBrowse").addEventListener("click", function(){ $("#dzInput").click(); });
+  $("#dzInput").addEventListener("change", function(){ if(this.files[0]) routeFile(this.files[0]); this.value=""; });
+  document.addEventListener("paste", function(e){
+    var hv=$("#homeView"); if(!hv || hv.hidden) return;
+    var t=e.target;
+    if(t && (t.tagName==="INPUT" || t.tagName==="TEXTAREA" || t.tagName==="SELECT" || t.isContentEditable)) return;
+    var f=e.clipboardData && e.clipboardData.files && e.clipboardData.files[0];
+    if(f) routeFile(f);
+  });
+  document.addEventListener("dragover", function(e){ e.preventDefault(); });
+  document.addEventListener("drop", function(e){ e.preventDefault(); });
+})();
+
+
+/* ================= ROUTER + TOOL SHELL ================= */
+var currentTool=null;
+
+function syncToolFav(){
+  if(!currentTool) return;
+  var b=$("#toolFav"), on=!!favs[currentTool.slug];
+  b.innerHTML=(on?"★":"☆")+" "+L("favBtn");
+}
+
+function openTool(slug){
+  var t=TOOLMAP[slug]; if(!t){ location.hash=homeHash(); return; }
+  currentTool=t;
+  recent=[slug].concat(recent.filter(function(s){ return s!==slug; })).slice(0,8);
+  renderLiveCards();
+  $("#homeView").hidden=true; $("#toolView").hidden=false; var cv0=$("#catView"); if(cv0) cv0.hidden=true; ["#toolsView","#collectionView","#moreView","#howView"].forEach(function(s){ var n=$(s); if(n) n.hidden=true; });
+  $("#crumbCat").textContent=locCat(t.cat)+" · "+L("toolsWord");
+  var icon=$("#toolIcon"); icon.style.background=CATS[t.cat].tint; icon.innerHTML=ICONS[t.icon];
+  $("#toolName").textContent=locName(t);
+  $("#toolDesc").textContent=t.desc;
+  syncToolFav();
+  var body=$("#toolBody"); body.innerHTML="";
+  BUILDERS[slug](body);
+  $("#toolSteps").innerHTML=
+    '<div class="step"><b>'+esc(L("step1t"))+'</b><p>Drop a file or type — everything is read locally, in this tab.</p></div>'+
+    '<div class="step"><b>'+esc(L("step2t"))+'</b><p>Results update as you work. No upload wait, no “loading tool…” screen.</p></div>'+
+    '<div class="step"><b>'+esc(L("step3t"))+'</b><p>Take the result with you. Nothing is kept on any server — there isn’t one.</p></div>';
+  var rel=$("#relatedCards"); rel.innerHTML="";
+  TOOLS.filter(function(x){ return x.slug!==slug && (x.cat===t.cat || (DIRMAP[slug]||[]).indexOf(x.cat)>-1); })
+    .concat(TOOLS.filter(function(x){ return x.slug!==slug; }))
+    .filter(function(x,i,a){ return a.indexOf(x)===i; }).slice(0,4)
+    .forEach(function(x){ rel.appendChild(toolCard(x)); });
+  window.scrollTo(0,0);
+  if(pendingFile && pendingFile.slug===slug){ var pf=pendingFile; pendingFile=null; setTimeout(function(){ if(window.__acceptDropped) window.__acceptDropped(pf.file); }, 50); }
+}
+
+function showHome(){ currentTool=null; window.__acceptDropped=null; $("#toolView").hidden=true; var cv=$("#catView"); if(cv) cv.hidden=true; ["#toolsView","#collectionView","#moreView","#howView"].forEach(function(s){ var n=$(s); if(n) n.hidden=true; }); $("#homeView").hidden=false; }
+
+function route(){
+  var h=location.hash||"#/";
+  var parts=h.replace(/^#\//,"").split("/").filter(Boolean);
+  var lang="en";
+  if(parts.length && LANGSET[parts[0]]){ lang=parts[0]; parts=parts.slice(1); }
+  if(lang!==curLang){ if(typeof setLang==="function") setLang(lang); else curLang=lang; }
+  if(parts[0]==="tool" && parts[1]) openTool(parts[1]);
+  else if(parts[0]==="cat" && parts[1] && typeof openCat==="function") openCat(parts[1]);
+  else if(parts[0]==="tools" && typeof showTools==="function") showTools();
+  else if((parts[0]==="favorites" || parts[0]==="recent") && typeof showCollection==="function") showCollection(parts[0]);
+  else if(parts[0]==="languages" && typeof showMore==="function") showMore();
+  else if(parts[0]==="how" && typeof showHow==="function") showHow();
+  else showHome();
+  if(typeof updateSEO==="function") updateSEO();
+  if(typeof syncNav==="function") syncNav(parts[0]||"discover");
+}
+
+window.addEventListener("hashchange", route);
+
+$("#backHome").addEventListener("click", function(){ location.hash=homeHash(); });
+
+$("#toolFav").addEventListener("click", function(){ if(currentTool) toggleFav(currentTool.slug); });
+
+$all('a[href^="#"]').forEach(function(a){
+  a.addEventListener("click", function(e){
+    var id=a.getAttribute("href");
+    if(id.length>1 && id.indexOf("#/")!==0){ e.preventDefault(); if(location.hash.indexOf("/tool/")>-1 || location.hash.indexOf("/cat/")>-1){ location.hash=homeHash(); setTimeout(function(){ var t=$(id); if(t) t.scrollIntoView({behavior:"smooth"}); },80); } else { var t=$(id); if(t) t.scrollIntoView({behavior:"smooth"}); } }
+  });
+});
+
+
+renderLiveCards();
+
+renderDirectory();
+
+route();

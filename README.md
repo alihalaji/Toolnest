@@ -38,7 +38,13 @@ You can switch language from the menu at the top of the page.
 
 ## Running it yourself
 
-The whole app is one file: `index.html`. Download it, double-click it, and it opens in your browser.
+No build step, no server needed to develop — just open the folder with any static server, or publish it as it is. To run it locally:
+
+```sh
+python3 -m http.server
+```
+
+then open <http://localhost:8000>.
 
 To put it online with GitHub Pages:
 
@@ -46,6 +52,29 @@ To put it online with GitHub Pages:
 2. Under "Build and deployment", choose **Deploy from a branch**.
 3. Pick branch `main` and folder `/ (root)`.
 4. Save — your site will be live at `https://<your-username>.github.io/Toolnest/` within a minute or two.
+
+## Project layout
+
+```text
+index.html            Small shell: page structure, styles and scripts, nothing else.
+assets/
+  css/main.css        All styles.
+  js/
+    data.js           The tool catalogue, categories and directory (547 tools).
+    i18n.js           Languages, UI strings and word dictionaries (22 languages).
+    app.js            Search, command palette, routing, favourites and recents.
+    shared.js         Shared helpers for building tool panels.
+    tools-shared.js   Shared engines (images, PDF, audio/video, text/data).
+    tools/            One file per category: text, data, developer, utilities,
+                      images, pdf, files, design, business, social, security,
+                      media — each holds that category's tools.
+    scale.js          Localised pages, sitemap and robots downloads.
+data/
+  tools.json          The 547-tool catalogue as data (same values as data.js).
+  i18n/<code>.json    One file per language: UI strings, category names, words.
+```
+
+The files under `data/` are the canonical data: the JavaScript data files carry the same values so the app loads synchronously, with no fetch and no build step. A few tools load libraries from a CDN (PDF, ZIP, QR and barcode tools) — those need an internet connection to run, the rest work offline once the page has loaded.
 
 ## A few honest notes
 
