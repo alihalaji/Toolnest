@@ -650,7 +650,7 @@ html[dir="rtl"] .cat-card::after{transform:translateY(-50%) scaleX(-1)}
 .tcard .tc-foot .chip:not(.live){display:none}
 
 /* separate pages */
-.page-view{padding:58px 0 76px;min-height:62vh}
+.page-view{padding:58px 24px 76px;min-height:62vh}
 .page-head{max-width:720px}
 .page-head .eyebrow{font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--ink2)}
 .page-head h1{font-size:clamp(38px,5.4vw,54px);font-weight:800;letter-spacing:-.032em;line-height:1.06;margin:16px 0 0}
@@ -674,7 +674,7 @@ footer .f-mid{display:none}
 .f-bottom{margin-top:40px}
 
 /* tool & category pages keep the same language */
-.tool-view{padding:44px 0 70px}
+.tool-view{padding:44px 24px 70px}
 .panel{border-radius:24px}
 
 /* ============ Polish: mobile menu, full-bleed grey bands, Apple-like motion ============ */
@@ -847,3 +847,9 @@ html[dir="rtl"] .mm-arrow{transform:scaleX(-1)}
   .lp-backdrop,.lp-panel{animation:none!important}
   .lang-btn .lp-chev{transition:none!important}
 }
+
+/* Keep the topbar language button hidden on phones. Section 9 above
+   re-declares .lang-btn as inline-flex AFTER the ≤560px hiding rule, which
+   un-hid it on small screens and crowded the topbar until the search icon
+   overlapped the brand. This rule comes last, so it wins. */
+@media(max-width:560px){ .lang-btn{display:none} }
