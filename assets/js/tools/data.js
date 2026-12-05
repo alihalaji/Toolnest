@@ -451,13 +451,14 @@ BUILDERS["csv-cleaner"]=function(root){
     transform:function(rows, api){
       if(!rows.length) throw new Error("Paste or open a CSV first.");
       var before=rows.length;
+      var o=api.ctx.options;
       var out=rows.map(function(r){ return r.slice(); });
-      if(ctx.options.trim) out=out.map(function(r){ return r.map(function(c){ return String(c==null?"":c).trim(); }); });
-      if(ctx.options.headers && out.length) out[0]=out[0].map(function(h){ return slugify(String(h).toLowerCase(), "_")||h; });
-      if(ctx.options.fillOn) out=out.map(function(r,i){ if(i===0) return r; return r.map(function(c){ return dIsMissing(c)? (ctx.options.fill||"") : c; }); });
-      if(ctx.options.empty) out=out.filter(function(r,i){ return i===0 || !r.every(function(c){ return dIsMissing(c); }); });
+      if(o.trim) out=out.map(function(r){ return r.map(function(c){ return String(c==null?"":c).trim(); }); });
+      if(o.headers && out.length) out[0]=out[0].map(function(h){ return slugify(String(h).toLowerCase(), "_")||h; });
+      if(o.fillOn) out=out.map(function(r,i){ if(i===0) return r; return r.map(function(c){ return dIsMissing(c)? (o.fill||"") : c; }); });
+      if(o.empty) out=out.filter(function(r,i){ return i===0 || !r.every(function(c){ return dIsMissing(c); }); });
       var removedDup=0;
-      if(ctx.options.dup){ var seen={}, kept=[]; out.forEach(function(r,i){ if(i===0){ kept.push(r); return; } var k=r.join("\u0001"); if(seen[k]) removedDup++; else { seen[k]=1; kept.push(r); } }); out=kept; }
+      if(o.dup){ var seen={}, kept=[]; out.forEach(function(r,i){ if(i===0){ kept.push(r); return; } var k=r.join("\u0001"); if(seen[k]) removedDup++; else { seen[k]=1; kept.push(r); } }); out=kept; }
       return {text:dEmitCsv(out, api.delim(), "minimal"), stats:kvStats([[before,"Rows in"],[out.length,"Rows out"],[removedDup,"Duplicates removed"]])};
     }});
 };

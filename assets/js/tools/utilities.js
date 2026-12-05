@@ -848,7 +848,8 @@ BUILDERS["world-clock"]=function(root){
   function render(){
     var now=new Date(), html="";
     cities.forEach(function(c){
-      var zone=c[1]||Intl.DateTimeFormat().resolvedOptions().timeZone;
+      /* UZONES entries are [IANA zone, display label]; "This device" has a null label. */
+      var zone=c[1]==null?Intl.DateTimeFormat().resolvedOptions().timeZone:c[0];
       var time, date, off="";
       try{
         time=new Intl.DateTimeFormat(undefined,{timeZone:zone, hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false}).format(now);
@@ -856,7 +857,7 @@ BUILDERS["world-clock"]=function(root){
         var parts=new Intl.DateTimeFormat("en-US",{timeZone:zone, timeZoneName:"shortOffset"}).formatToParts(now);
         parts.forEach(function(pt){ if(pt.type==="timeZoneName") off=pt.value; });
       }catch(e){ time="—"; date=""; }
-      html+='<div class="dir-row"><span style="font-weight:600;min-width:150px">'+esc(c[0])+'</span><span class="mono" style="font-size:17px;font-weight:700">'+esc(time)+'</span><span style="color:var(--ink2)">'+esc(date)+'</span><span style="margin-left:auto" class="chip">'+esc(off||zone)+'</span></div>';
+      html+='<div class="dir-row"><span style="font-weight:600;min-width:150px">'+esc(c[1]||c[0])+'</span><span class="mono" style="font-size:17px;font-weight:700">'+esc(time)+'</span><span style="color:var(--ink2)">'+esc(date)+'</span><span style="margin-left:auto" class="chip">'+esc(off||zone)+'</span></div>';
     });
     list.innerHTML=html;
   }

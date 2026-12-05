@@ -7,7 +7,7 @@
 
 
 /* ================= PHASE 10: SCALE RUNTIME ================= */
-var SEO_BASE = "https://toolnest.example";
+var SEO_BASE = "https://alihalaji.github.io/Toolnest";
 
 var currentCat = null;
 

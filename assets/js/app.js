@@ -337,6 +337,7 @@ function syncToolFav(){
 }
 
 function openTool(slug){
+  if(typeof BUILDERS==="undefined") return; /* builders not loaded yet — scale.js re-routes once they are */
   var t=TOOLMAP[slug]; if(!t){ location.hash=homeHash(); return; }
   currentTool=t;
   recent=[slug].concat(recent.filter(function(s){ return s!==slug; })).slice(0,8);
@@ -399,4 +400,8 @@ renderLiveCards();
 
 renderDirectory();
 
-route();
+/* First route() runs before shared.js defines BUILDERS (script order), so a
+   deep link to a tool would throw ReferenceError here. scale.js (loaded last)
+   calls route() again once every builder exists — only route now if the
+   builders are already defined. */
+if(typeof BUILDERS!=="undefined") route();

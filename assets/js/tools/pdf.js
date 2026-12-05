@@ -225,17 +225,14 @@ BUILDERS["pdf-to-text"]=function(root){
   var stats=el("div","kv"); stats.hidden=true; p.appendChild(stats);
   var m=msgBox(); p.appendChild(m);
   var row=btnRow(); row.appendChild(btn("Copy extracted text",false,function(){ if(out.textContent) copyText(out.textContent); })); row.appendChild(btn("Download .txt",false,function(){ if(out.textContent) downloadText(out.textContent,"pdf-text.txt"); })); p.appendChild(row); root.appendChild(p);
-  function decodePdfString(s){ return s.replace(/\\([nrtbf()\\])/g,function(m,c){ return {n:"\n",r:"\r",t:"\t",b:"\b",f:"\f","(":"(",")":")","\\":"\\"}[c]||c; }).replace(/\\([0-7]{1,3})/g,function(m,o){ return String.fromCharCode(parseInt(o,8)); }); }
   async function handle(file){
     try{
       msg(m,"info","Reading “"+file.name+"”…");
-      var buf=await file.arrayBuffer(); var raw=new TextDecoder("iso-8859-1").decode(buf);
-      var parts=[]; var re=/\((?:\\.|[^\\)])*\)\s*(?:Tj|TJ|'|")/g; var mm;
-      while((mm=re.exec(raw))!==null){ var inner=mm[0].match(/\((?:\\.|[^\\)])*\)/)[0].slice(1,-1); parts.push(decodePdfString(inner)); }
-      if(!parts.length){ var re2=/\((?:\\.|[^\\)])*\)/g; while((mm=re2.exec(raw))!==null){ var t=decodePdfString(mm[0].slice(1,-1)); if(/[\x20-\x7E]/.test(t) && t.length>1) parts.push(t); } }
-      var text=parts.join(" ").replace(/\s{2,}/g," ").trim();
-      stats.hidden=false; stats.innerHTML=kvStats([[parts.length,"Text fragments"],[text.length,"Characters extracted"],[fmtBytes(file.size),"PDF size"]]);
-      if(text.length<20){ out.textContent=""; msg(m,"err","No readable text layer found in this PDF. It may be a scanned image or use encoded fonts — try the PDF tools in Phase 1 for page work, or OCR in a later phase."); }
+      var buf=await file.arrayBuffer();
+      var res=await p7TextPages(buf); /* pdf.js — reads the real text layer, never raw bytes */
+      var text=res.pages.join("\n\n").replace(/[ \t]{2,}/g," ").trim();
+      stats.hidden=false; stats.innerHTML=kvStats([[res.pages.length,"Pages"],[text.length,"Characters extracted"],[fmtBytes(file.size),"PDF size"]]);
+      if(text.length<20){ out.textContent=""; msg(m,"err","No readable text layer found in this PDF. It may be a scanned image or use encoded fonts — try another PDF tool for page work instead."); }
       else { out.textContent=text; msg(m,"ok","Extracted "+text.length+" characters from “"+file.name+"”."); }
     }catch(e){ msg(m,"err","Could not read that PDF: "+e.message); }
   }
