@@ -39,9 +39,39 @@
       <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle dark mode">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
       </button>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+      </button>
     </div>
   </div>
 </header>
+
+<!-- ======================= MOBILE MENU ======================= -->
+<div class="mobile-menu" id="mobileMenu" hidden role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="mm-backdrop" data-mm-close aria-hidden="true"></div>
+  <div class="mm-sheet">
+    <div class="mm-head">
+      <span class="mm-brand">Toolnest .</span>
+      <button class="icon-btn mm-close" id="menuClose" type="button" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <nav class="mm-nav" aria-label="Sections">
+      <a href="#/" data-route="discover"><span id="mNavLive">Discover</span><span class="mm-arrow" aria-hidden="true">→</span></a>
+      <a href="#/tools" data-route="tools"><span id="mNavAll">All tools</span><span class="mm-arrow" aria-hidden="true">→</span></a>
+      <a href="#/recent" data-route="recent"><span id="mNavRecent">Recent</span><span class="mm-arrow" aria-hidden="true">→</span></a>
+      <a href="#/favorites" data-route="favorites"><span id="mNavFav">Favorites</span><span class="mm-arrow" aria-hidden="true">→</span></a>
+      <a href="#/how" data-route="how"><span id="mNavHow">How it works</span><span class="mm-arrow" aria-hidden="true">→</span></a>
+    </nav>
+    <div class="mm-foot">
+      <label class="mm-lang"><span id="mLangLabel">Language</span>
+        <select id="menuLangSelect" aria-label="Language"></select>
+      </label>
+      <button class="btn mm-theme" id="menuThemeToggle" type="button">Dark mode</button>
+      <a class="mm-support" href="#/how" data-route="how">Support Toolnest <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</div>
 
 <!-- ======================= HOME VIEW ======================= -->
 <div id="homeView">

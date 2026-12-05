@@ -405,3 +405,79 @@ renderDirectory();
    calls route() again once every builder exists — only route now if the
    builders are already defined. */
 if(typeof BUILDERS!=="undefined") route();
+
+
+/* ================= MOBILE MENU ================= */
+(function(){
+  var btn=$("#menuBtn"), menu=$("#mobileMenu");
+  if(!btn||!menu) return;
+  var langSel=$("#menuLangSelect"), mainSel=$("#langSelect"), lastFocus=null;
+  if(langSel && typeof LOCALES!=="undefined"){
+    LOCALES.forEach(function(l){ var o=document.createElement("option"); o.value=l[0]; o.textContent=l[2]; langSel.appendChild(o); });
+    langSel.value=curLang;
+    langSel.addEventListener("change", function(){ if(mainSel){ mainSel.value=langSel.value; mainSel.dispatchEvent(new Event("change")); } });
+    if(mainSel) mainSel.addEventListener("change", function(){ langSel.value=mainSel.value; });
+  }
+  function syncLabels(){
+    var map={mNavLive:"#navLive",mNavAll:"#navAll",mNavRecent:"#navRecent",mNavFav:"#navFav",mNavHow:"#navRoad"};
+    Object.keys(map).forEach(function(id){ var src=$(map[id]), dst=$("#"+id); if(src&&dst) dst.textContent=src.textContent; });
+    if(langSel) langSel.value=curLang;
+    var th=$("#menuThemeToggle");
+    if(th) th.textContent=document.documentElement.getAttribute("data-theme")==="dark"?"Light mode":"Dark mode";
+  }
+  function openMenu(){
+    lastFocus=document.activeElement;
+    syncLabels();
+    menu.hidden=false;
+    btn.setAttribute("aria-expanded","true");
+    btn.setAttribute("aria-label","Close menu");
+    document.body.style.overflow="hidden";
+    var first=$(".mm-nav a", menu); if(first) first.focus();
+  }
+  function closeMenu(){
+    if(menu.hidden) return;
+    menu.hidden=true;
+    btn.setAttribute("aria-expanded","false");
+    btn.setAttribute("aria-label","Open menu");
+    document.body.style.overflow="";
+    if(lastFocus&&lastFocus.focus) lastFocus.focus(); else btn.focus();
+  }
+  btn.addEventListener("click", function(){ if(menu.hidden) openMenu(); else closeMenu(); });
+  var closer=$("#menuClose"); if(closer) closer.addEventListener("click", closeMenu);
+  $all("[data-mm-close]", menu).forEach(function(n){ n.addEventListener("click", closeMenu); });
+  $all(".mm-nav a, .mm-support", menu).forEach(function(a){ a.addEventListener("click", closeMenu); });
+  var mt=$("#menuThemeToggle");
+  if(mt) mt.addEventListener("click", function(){ $("#themeToggle").click(); closeMenu(); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && !menu.hidden) closeMenu(); });
+  window.addEventListener("hashchange", closeMenu);
+})();
+
+/* ================= SCROLL REVEAL + ROUTE TRANSITIONS ================= */
+(function(){
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var VIEWS=["#homeView","#toolsView","#collectionView","#moreView","#howView","#toolView","#catView"];
+  function visibleView(){
+    for(var i=0;i<VIEWS.length;i++){ var n=$(VIEWS[i]); if(n&&!n.hidden) return n; }
+    return null;
+  }
+  function playEnter(){
+    if(reduced) return;
+    var v=visibleView(); if(!v) return;
+    v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter");
+  }
+  window.addEventListener("hashchange", function(){ setTimeout(playEnter, 0); });
+  playEnter();
+  if(reduced || !("IntersectionObserver" in window)) return;
+  var targets=[];
+  $all("#homeView section.blk").forEach(function(s){ targets.push(s); });
+  $all(".feat-card, .mini-card").forEach(function(c, i){ c.style.transitionDelay=((i%3)*60)+"ms"; targets.push(c); });
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(!en.isIntersecting) return;
+      en.target.classList.add("in");
+      io.unobserve(en.target);
+      setTimeout(function(){ en.target.style.transitionDelay=""; }, 750);
+    });
+  }, {threshold:0.08, rootMargin:"0px 0px -4% 0px"});
+  targets.forEach(function(t){ t.classList.add("reveal"); io.observe(t); });
+})();
