@@ -42,39 +42,78 @@ BUILDERS["zip-create"]=function(root){
 };
 
 /* ---------- the Files suite ---------- */
-BUILDERS["encrypt-file"]=function(root){
-  var pwIn, pw2In;
+BUILDERS["encrypt-file"]=function(root, preset){
+  var isPdf=!!(preset && preset.preset==="pdf");
+  var showPerms=!!(preset && preset.permissions===true);
+  var pwIn, pw2In, allowPrint, allowCopy, allowEdit;
   p7Files(root,{ title:"Encrypt a file with a password", single:true,
     hint:"AES-256-GCM with a key derived from your password (PBKDF2, 150,000 rounds). The result is a .enc file only Toolnest's Decrypt File can open — lose the password and the file is gone for good.",
     fileLabel:"Choose the file to encrypt",
-    controls:function(c){
+    controls:function(c, S, R){
       pwIn=el("input","ti"); pwIn.type="password"; pwIn.autocomplete="new-password";
       pw2In=el("input","ti"); pw2In.type="password"; pw2In.autocomplete="new-password";
       var g=el("div","grid2"), a=el("div"), b=el("div");
       a.appendChild(field("Password", pwIn)); b.appendChild(field("Repeat password", pw2In));
       g.appendChild(a); g.appendChild(b); c.appendChild(g);
+      if(isPdf){
+        c.appendChild(el("div","hint","PDF preset: the encrypted file records the PDF type (application/pdf), so Decrypt File restores it as a PDF."));
+        if(R && R.fi) R.fi.accept="application/pdf,.pdf";
+      }
+      if(showPerms){
+        var pw=el("div");
+        pw.appendChild(el("div","hint","Permissions are recorded inside the encrypted file and shown by Decrypt File to whoever opens it with the password."));
+        allowPrint=p7Check(pw, "Allow printing", true);
+        allowCopy=p7Check(pw, "Allow copying text", false);
+        allowEdit=p7Check(pw, "Allow editing / modifying", false);
+        c.appendChild(pw);
+      }
     },
     runLabel:"Encrypt & download .enc",
     run:async function(S,R){
       if(!pwIn.value || pwIn.value.length<6){ msg(R.m,"err","Use a password of at least 6 characters."); return; }
       if(pwIn.value!==pw2In.value){ msg(R.m,"err","The passwords don't match."); return; }
       var f=S.files[0], data=new Uint8Array(await f.arrayBuffer());
-      var enc=await p7EncryptBytes(data, f.name, f.type, pwIn.value, null);
+      var perms=showPerms? {print:allowPrint.checked, copy:allowCopy.checked, edit:allowEdit.checked} : null;
+      var enc=await p7EncryptBytes(data, f.name, f.type||(isPdf? "application/pdf" : ""), pwIn.value, perms);
       download(new Blob([enc]), f.name+".enc");
-      R.out.textContent="Encrypted “"+f.name+"” ("+fmtBytes(f.size)+") → “"+f.name+".enc” ("+fmtBytes(enc.length)+").\nAlgorithm: AES-256-GCM · Key: PBKDF2-SHA256, 150,000 iterations, random salt & IV.\nOpen it with Toolnest → Decrypt File.";
+      R.out.textContent="Encrypted “"+f.name+"” ("+fmtBytes(f.size)+") → “"+f.name+".enc” ("+fmtBytes(enc.length)+").\nAlgorithm: AES-256-GCM · Key: PBKDF2-SHA256, 150,000 iterations, random salt & IV.\nOpen it with Toolnest → Decrypt File."+(perms? "\nPermissions recorded: printing "+(perms.print?"allowed":"not allowed")+" · copying "+(perms.copy?"allowed":"not allowed")+" · editing "+(perms.edit?"allowed":"not allowed") : "");
       msg(R.m,"ok","Encrypted and downloaded.");
     }});
 };
 
-BUILDERS["decrypt-file"]=function(root){
-  var pwIn;
+BUILDERS["decrypt-file"]=function(root, preset){
+  var changeMode=!!(preset && preset.mode==="change-password");
+  var pwIn, modeSel, newPwWrap, newPwIn, newPw2In;
   p7Files(root,{ title:"Decrypt a Toolnest .enc file",
     hint:"Enter the password used to encrypt it. AES-GCM checks the password as it decrypts — a wrong one fails cleanly instead of producing garbage.",
     fileLabel:"Choose the .enc file",
     controls:function(c){
       pwIn=el("input","ti"); pwIn.type="password"; pwIn.autocomplete="current-password";
       c.appendChild(field("Password", pwIn));
+      modeSel=select([["decrypt","Decrypt & download the original"],["change-password","Change password — decrypt, then re-encrypt with a new password"]], changeMode? "change-password":"decrypt");
+      c.appendChild(field("Mode", modeSel));
+      newPwWrap=el("div");
+      newPwIn=el("input","ti"); newPwIn.type="password"; newPwIn.autocomplete="new-password";
+      newPw2In=el("input","ti"); newPw2In.type="password"; newPw2In.autocomplete="new-password";
+      var g=el("div","grid2"), a=el("div"), b=el("div");
+      a.appendChild(field("New password", newPwIn)); b.appendChild(field("Repeat new password", newPw2In));
+      g.appendChild(a); g.appendChild(b); newPwWrap.appendChild(g);
+      newPwWrap.style.display=changeMode? "" : "none";
+      c.appendChild(newPwWrap);
+      modeSel.addEventListener("change", function(){ newPwWrap.style.display=modeSel.value==="change-password"? "" : "none"; });
     },
+    extra:[{label:"Change password & download .enc", fn:async function(S,R){
+      if(!S.files.length){ msg(R.m,"err","Choose the .enc file first."); return; }
+      if(!pwIn.value){ msg(R.m,"err","Enter the current password."); return; }
+      if(!newPwIn.value || newPwIn.value.length<6){ msg(R.m,"err","Enter a new password of at least 6 characters."); return; }
+      if(newPwIn.value!==newPw2In.value){ msg(R.m,"err","The new passwords don't match."); return; }
+      var bytes=new Uint8Array(await S.files[0].arrayBuffer());
+      var dec=await p7DecryptBytes(bytes, pwIn.value);
+      var enc=await p7EncryptBytes(dec.data, dec.header.name, dec.header.type||"application/octet-stream", newPwIn.value, dec.header.perms||null);
+      download(new Blob([enc]), (dec.header.name||"file")+".enc");
+      R.out.textContent="Password changed for “"+(dec.header.name||"file")+"” — the new .enc is downloaded.\nThe old password no longer opens it.";
+      msg(R.m,"ok","Password changed — the new .enc is downloaded.");
+    }}],
     runLabel:"Decrypt & download original",
     run:async function(S,R){
       if(!pwIn.value){ msg(R.m,"err","Enter the password."); return; }
@@ -88,12 +127,25 @@ BUILDERS["decrypt-file"]=function(root){
     }});
 };
 
-BUILDERS["file-inspector"]=function(root){
+BUILDERS["file-inspector"]=function(root, preset){
+  var multiMode=!!(preset && preset.mode==="multi");
+  var modeSel;
   p7Files(root,{ title:"Inspect any file",
     hint:"The real type is read from the file's first bytes (its magic numbers), not its name — renamed files give themselves away here.",
     fileLabel:"Choose a file",
+    controls:function(c, S, R){
+      modeSel=select([["single","One file — full inspection (checksums & hex)"],["multi","Many files — type verdict per file"]], multiMode? "multi":"single");
+      c.appendChild(field("Mode", modeSel));
+      modeSel.addEventListener("change", function(){
+        if(modeSel.value==="multi" && S.files.length) renderMulti(S,R);
+        else { R.prev.innerHTML=""; }
+      });
+    },
+    onChange:function(S,R){ if(modeSel.value==="multi") renderMulti(S,R); },
     runLabel:"Inspect",
     run:async function(S,R){
+      if(modeSel.value==="multi"){ renderMulti(S,R); return; }
+      R.prev.innerHTML="";
       var f=S.files[0], bytes=new Uint8Array(await f.arrayBuffer());
       var det=p7Detect(bytes, f.name), ext=p7ExtOf(f.name);
       R.stats.hidden=false;
@@ -104,6 +156,26 @@ BUILDERS["file-inspector"]=function(root){
       R.out.textContent="First bytes (hex):\n"+head+"\n\nMD5:      "+vMd5(bytes)+"\nSHA-256:  "+sha+(det&&ext&&det.ext&&ext!==det.ext&&!(ext==="jpeg"&&det.ext==="jpg")&&!(ext==="tiff"&&det.ext==="tif")? "\n\nNote: the extension says “."+ext+"” but the bytes say “"+det.type+"”." : "");
       msg(R.m,"ok","Inspected “"+f.name+"”.");
     }});
+  function renderMulti(S,R){
+    R.prev.innerHTML="";
+    R.stats.hidden=true; R.out.textContent="";
+    if(!S.files.length) return;
+    var wrap=el("div","tbl-wrap"), table=el("table","tbl");
+    table.innerHTML="<thead><tr><th>File</th><th>Extension</th><th>Detected type</th><th>Verdict</th></tr></thead>";
+    var tb=document.createElement("tbody");
+    var pending=S.files.length;
+    S.files.forEach(function(f){
+      f.slice(0, 512).arrayBuffer().then(function(buf){
+        var det=p7Detect(new Uint8Array(buf), f.name), ext=p7ExtOf(f.name);
+        var match=det&&det.ext? (ext===det.ext || (ext==="jpeg"&&det.ext==="jpg") || (ext==="tiff"&&det.ext==="tif") || (ext==="htm"&&det.ext==="html")) : null;
+        var tr=document.createElement("tr");
+        tr.innerHTML="<td><b>"+esc(f.name)+"</b></td><td>"+(ext? "."+esc(ext):"—")+"</td><td>"+esc(det? det.type : "Unknown")+"</td><td>"+(det? (match? "✓ Matches" : det.ext? "⚠ Extension says otherwise" : "Detected (no standard extension)") : "Could not detect")+"</td>";
+        tb.appendChild(tr);
+        if(--pending===0) msg(R.m,"ok","Checked "+S.files.length+" file(s).");
+      });
+    });
+    table.appendChild(tb); wrap.appendChild(table); R.prev.appendChild(wrap);
+  }
 };
 
 BUILDERS["file-type-detector"]=function(root){
@@ -134,9 +206,27 @@ BUILDERS["file-type-detector"]=function(root){
   }
 };
 
-BUILDERS["file-size-analyzer"]=function(root){
+BUILDERS["file-size-analyzer"]=function(root, preset){
+  var folderFirst=!!(preset && preset.input==="folder");
+  var folderIn;
   p7Files(root,{ title:"Analyse file sizes", out:false,
     fileLabel:"Choose a batch of files",
+    controls:function(c, S, R){
+      folderIn=fileInput("", true);
+      folderIn.setAttribute("webkitdirectory","");
+      folderIn.setAttribute("directory","");
+      c.appendChild(field("…or choose a whole folder", folderIn, "The folder's files are added to the batch — contents stay on your device."));
+      folderIn.addEventListener("change", function(){
+        var added=folderIn.files.length;
+        Array.prototype.forEach.call(folderIn.files, function(f){ S.files.push(f); });
+        folderIn.value=""; R.renderList();
+        msg(R.m,"info","Added "+added+" file(s) from the folder — press “Analyse sizes”.");
+      });
+      if(folderFirst){
+        msg(R.m,"info","Folder input ready — choose a folder to analyse its sizes.");
+        setTimeout(function(){ try{ folderIn.focus(); folderIn.scrollIntoView({block:"center"}); }catch(e){} }, 0);
+      }
+    },
     runLabel:"Analyse sizes",
     run:async function(S,R){
       var files=S.files.slice().sort(function(a,b){ return b.size-a.size; });
@@ -415,8 +505,9 @@ BUILDERS["zip-browser"]=function(root){
   }
 };
 
-BUILDERS["zip-tool"]=function(root){
-  var entries=[], nameIn;
+BUILDERS["zip-tool"]=function(root, preset){
+  var browseView=!!(preset && preset.tab==="browse");
+  var entries=[], nameIn, viewSel;
   var R=p7Files(root,{ title:"ZIP tool — create & edit archives", out:false,
     hint:"Start empty or open an existing ZIP, add and remove entries, then download the rebuilt archive.",
     fileLabel:"Add files — or choose an existing ZIP to open it",
@@ -441,6 +532,9 @@ BUILDERS["zip-tool"]=function(root){
       renderEntries();
     },
     controls:function(c){
+      viewSel=select([["edit","Edit archive — add / remove entries"],["browse","Browse entries — preview & download"]], browseView? "browse":"edit");
+      c.appendChild(field("View", viewSel));
+      viewSel.addEventListener("change", renderEntries);
       nameIn=textInput("Archive name", "toolnest-archive");
       c.appendChild(field("Archive name (.zip added for you)", nameIn));
     },
@@ -457,12 +551,38 @@ BUILDERS["zip-tool"]=function(root){
   function renderEntries(){
     var old=R.prev.querySelector(".zip-entries"); if(old) old.remove();
     var list=el("div","file-list zip-entries");
+    var browse=viewSel.value==="browse";
     entries.forEach(function(e, i){
       var row=el("div","fl","<span><b>"+esc(e.name)+"</b> · "+fmtBytes(e.size)+"</span>");
-      var rm=document.createElement("button"); rm.type="button"; rm.textContent="Remove";
-      rm.addEventListener("click", function(){ entries.splice(i,1); renderEntries(); });
-      row.appendChild(rm); list.appendChild(row);
+      if(browse){
+        var dl=document.createElement("button"); dl.type="button"; dl.textContent="Download"; dl.style.cssText="color:var(--ink);font-weight:700";
+        dl.addEventListener("click", function(){ download(e.blob, e.name.split("/").pop()||"file"); });
+        row.appendChild(dl);
+        maybePreview(e, row);
+      } else {
+        var rm=document.createElement("button"); rm.type="button"; rm.textContent="Remove";
+        rm.addEventListener("click", function(){ entries.splice(i,1); renderEntries(); });
+        row.appendChild(rm);
+      }
+      list.appendChild(row);
     });
     if(entries.length) R.prev.appendChild(list);
+  }
+  function maybePreview(e, row){
+    if(e.size>=200000) return;
+    e.blob.slice(0, 512).arrayBuffer().then(function(buf){
+      var det=p7Detect(new Uint8Array(buf), e.name);
+      if(det && /text|JSON|HTML|SVG/.test(det.type)){
+        if(!row.isConnected) return;
+        var pv=document.createElement("button"); pv.type="button"; pv.textContent="Preview"; pv.style.cssText="color:var(--ink);font-weight:700;margin-left:0";
+        pv.addEventListener("click", function(){
+          e.blob.slice(0, 20000).arrayBuffer().then(function(b2){
+            R.out.style.display="";
+            R.out.textContent=new TextDecoder().decode(new Uint8Array(b2))+(e.size>20000? "\n… (preview truncated)" : "");
+          });
+        });
+        row.appendChild(pv);
+      }
+    }).catch(function(){});
   }
 };

@@ -1,4 +1,4 @@
-/* Toolnest — Utilities tools — 83 builders
+/* Toolnest — Utilities tools — 84 builders
    Split from the single-file app. Code moved verbatim, not rewritten.
    Classic scripts, loaded in order by index.html; globals are shared.
 */
@@ -6,7 +6,14 @@
 
 
 /* ---- QR Generator ---- */
-BUILDERS["qr-generator"]=function(root){
+BUILDERS["qr-generator"]=function(root, preset){
+  var payloadKind=(preset&&typeof preset.payload==="string")? preset.payload : null;
+  var initialPayload=(payloadKind==="wifi"||payloadKind==="vcard")? payloadKind : "text";
+  var top=panel("QR code type");
+  var typeSel=select([["text","Text / link"],["wifi","WiFi network"],["vcard","Contact card (vCard)"]], initialPayload);
+  top.appendChild(field("Payload type", typeSel)); root.appendChild(top);
+  var textWrap=el("div"); root.appendChild(textWrap);
+  var qrWrap=el("div"); qrWrap.style.display="none"; root.appendChild(qrWrap);
   var p=panel("Make a QR code");
   var input=textInput("Text or link — e.g. https://example.com", "https://jellykit-rebuild.example/toolnest");
   var size=select([["256","256 px"],["512","512 px"],["1024","1024 px"]],"512");
@@ -23,7 +30,7 @@ BUILDERS["qr-generator"]=function(root){
   row.appendChild(btn("Download PNG", true, function(){
     canvas.toBlob(function(blob){ if(blob) download(blob, "qr-code.png"); });
   }));
-  p.appendChild(row); root.appendChild(p);
+  p.appendChild(row); textWrap.appendChild(p);
   function render(){
     if(!libGuard("QRCode","QR code")) return;
     var px=+size.value;
@@ -34,21 +41,34 @@ BUILDERS["qr-generator"]=function(root){
   }
   [input,size,fg,bg].forEach(function(i){ i.addEventListener("input", render); i.addEventListener("change", render); });
   render();
+  function showPayload(kind){
+    if(kind==="wifi"||kind==="vcard"){
+      textWrap.style.display="none"; qrWrap.style.display="";
+      qrWrap.innerHTML="";
+      BUILDERS[kind==="wifi"? "wifi-qr" : "vcard-qr"](qrWrap);
+    } else {
+      qrWrap.style.display="none"; qrWrap.innerHTML=""; textWrap.style.display="";
+    }
+  }
+  typeSel.addEventListener("change", function(){ showPayload(typeSel.value); });
+  if(initialPayload!=="text") showPayload(initialPayload);
 };
 
 
 /* ---- Unit Converter ---- */
-BUILDERS["unit-converter"]=function(root){
+BUILDERS["unit-converter"]=function(root, preset){
+  var CATMAP={length:"Length", weight:"Weight", temperature:"Temperature", speed:"Speed", area:"Area", volume:"Volume", data:"Data"};
+  var initialCat=(preset&&typeof preset.category==="string"&&CATMAP[preset.category])? CATMAP[preset.category] : "Length";
   var UNITS={
-    Length:{base:"metre", units:{Millimetre:0.001, Centimetre:0.01, Metre:1, Kilometre:1000, Inch:0.0254, Foot:0.3048, Yard:0.9144, Mile:1609.344}},
-    Weight:{base:"kilogram", units:{Gram:0.001, Kilogram:1, Tonne:1000, Ounce:0.028349523125, Pound:0.45359237, Stone:6.35029318}},
-    Speed:{base:"m/s", units:{"Metres / second":1, "Kilometres / hour":0.2777778, "Miles / hour":0.44704, Knots:0.514444}},
+    Length:{base:"metre", units:{Millimetre:0.001, Centimetre:0.01, Metre:1, Kilometre:1000, Inch:0.0254, Foot:0.3048, Yard:0.9144, Mile:1609.344, "Light-year":9.4607304725808e15}},
+    Weight:{base:"kilogram", units:{Gram:0.001, Kilogram:1, Tonne:1000, Ounce:0.028349523125, Pound:0.45359237, Stone:6.35029318, Carat:0.0002}},
+    Speed:{base:"m/s", units:{"Metres / second":1, "Kilometres / hour":0.2777778, "Miles / hour":0.44704, Knots:0.514444, "Feet / second":0.3048, "Mach (sea level)":340.29}},
     Area:{base:"m²", units:{"Square metre":1, "Square kilometre":1e6, Hectare:10000, Acre:4046.8564224, "Square foot":0.09290304, "Square mile":2589988.11}},
-    Volume:{base:"litre", units:{Millilitre:0.001, Litre:1, "Cubic metre":1000, "US gallon":3.785411784, "US cup":0.2365882365, "Fluid ounce (US)":0.0295735295625}},
+    Volume:{base:"litre", units:{Millilitre:0.001, Litre:1, "Cubic metre":1000, "US gallon":3.785411784, "UK gallon":4.54609, "US cup":0.2365882365, "Fluid ounce (US)":0.0295735295625, "Pint (US)":0.473176473, "Quart (US)":0.946352946}},
     Data:{base:"byte", units:{Byte:1, Kilobyte:1000, Megabyte:1e6, Gigabyte:1e9, Terabyte:1e12, Kibibyte:1024, Mebibyte:1048576, Gibibyte:1073741824}}
   };
   var p=panel("Convert units");
-  var catSel=select(Object.keys(UNITS).concat(["Temperature"]).map(function(k){ return [k,k]; }), "Length");
+  var catSel=select(Object.keys(UNITS).concat(["Temperature"]).map(function(k){ return [k,k]; }), initialCat);
   var fromSel=el("select","ti"), toSel=el("select","ti");
   var val=numInput(1);
   var grid=el("div","grid2"); var l=el("div"), r=el("div");
@@ -60,6 +80,7 @@ BUILDERS["unit-converter"]=function(root){
   var row=btnRow();
   row.appendChild(btn("⇄ Swap", false, function(){ var t=fromSel.value; fromSel.value=toSel.value; toSel.value=t; convert(); }));
   p.appendChild(row); root.appendChild(p);
+  function fmtDlTime(sec){ if(!isFinite(sec)||sec<0) return "—"; if(sec<60) return uFmt(sec,1)+" s"; if(sec<3600) return uFmt(sec/60,1)+" min"; return uFmt(sec/3600,2)+" h"; }
   function fillUnits(){
     var cat=catSel.value;
     var names= cat==="Temperature" ? ["Celsius","Fahrenheit","Kelvin"] : Object.keys(UNITS[cat].units);
@@ -77,7 +98,12 @@ BUILDERS["unit-converter"]=function(root){
     } else {
       var U=UNITS[cat].units;
       res=v*U[f]/U[t];
-      note.textContent="1 "+f+" = "+(U[f]/U[t]).toPrecision(6)+" "+t+" · base unit: "+UNITS[cat].base+".";
+      if(cat==="Data"){
+        var bytes=v*U[f];
+        note.textContent="1 "+f+" = "+(U[f]/U[t]).toPrecision(6)+" "+t+" · base unit: byte. Download time for "+uFmt(bytes,0)+" bytes: 10 Mbps ≈ "+fmtDlTime(bytes*8/10e6)+", 100 Mbps ≈ "+fmtDlTime(bytes*8/100e6)+", 1 Gbps ≈ "+fmtDlTime(bytes*8/1e9)+".";
+      } else {
+        note.textContent="1 "+f+" = "+(U[f]/U[t]).toPrecision(6)+" "+t+" · base unit: "+UNITS[cat].base+".";
+      }
     }
     out.textContent=v+" "+f+"  =  "+(Math.abs(res)>=1e12||(Math.abs(res)<1e-6&&res!==0)? res.toExponential(5) : +res.toFixed(8))+" "+t;
   }
@@ -160,8 +186,17 @@ BUILDERS["dpi-calculator"]=function(root){
   }});
 };
 
-BUILDERS["resolution-calculator"]=function(root){
-  uCalc(root,{title:"Resolution calculator", fields:[
+BUILDERS["resolution-calculator"]=function(root, preset){
+  var mode=(preset&&typeof preset.mode==="string")? preset.mode : null;
+  var initial=(mode==="dpi"||mode==="viewport")? mode : "resolution";
+  var p=panel("Resolution tools");
+  var modeSel=select([["resolution","Resolution"],["dpi","DPI / print size"],["viewport","Viewport / CSS pixels"]], initial);
+  p.appendChild(field("Mode", modeSel)); root.appendChild(p);
+  var hosts={};
+  ["resolution","dpi","viewport"].forEach(function(m){
+    var h=el("div"); h.style.display=m===initial? "":"none"; root.appendChild(h); hosts[m]=h;
+  });
+  uCalc(hosts.resolution,{title:"Resolution calculator", fields:[
     {k:"w", label:"Width (pixels)", def:1920},
     {k:"h", label:"Height (pixels)", def:1080}
   ], compute:function(v){
@@ -172,9 +207,14 @@ BUILDERS["resolution-calculator"]=function(root){
     var pcts=[25,50,75,150,200].map(function(pc){ return pc+"%: "+Math.round(v.w*pc/100)+" × "+Math.round(v.h*pc/100); });
     return {headline:key.replace("x"," × ")+(names[key]? " — "+names[key] : ""), text:"Aspect ratio: "+rw+" : "+rh+" ("+uFmt(v.w/v.h,4)+")\nMegapixels: "+uFmt(v.w*v.h/1e6,3)+" MP\n\nScaled versions:\n"+pcts.join("\n"), stats:[[uFmt(v.w*v.h/1e6,2)+" MP","Pixels"],[rw+" : "+rh,"Aspect"],[names[key]||"Custom","Name"]]};
   }});
+  BUILDERS["dpi-calculator"](hosts.dpi);
+  BUILDERS["viewport-calculator"](hosts.viewport);
+  modeSel.addEventListener("change", function(){
+    ["resolution","dpi","viewport"].forEach(function(m){ hosts[m].style.display=m===modeSel.value? "":"none"; });
+  });
 };
 
-BUILDERS["scientific-calculator"]=function(root){ uSciCalc(root,false); };
+BUILDERS["scientific-calculator"]=function(root){ uSciCalc(root,true); };
 
 BUILDERS["scientific-calculator-pro"]=function(root){ uSciCalc(root,true); };
 
@@ -542,7 +582,9 @@ BUILDERS["tip-calculator"]=function(root){
   }});
 };
 
-BUILDERS["split-bill"]=function(root){
+BUILDERS["split-bill"]=function(root, preset){
+  var showTipTable=preset&&preset.show==="tiptable";
+  var tipTable=el("div");
   uCalc(root,{title:"Split the bill — tax, tip & shares", fields:[
     {k:"total", label:"Bill subtotal", def:120},
     {k:"tax", label:"Tax (%)", def:8},
@@ -551,8 +593,19 @@ BUILDERS["split-bill"]=function(root){
   ], compute:function(v){
     if(isNaN(v.total)||!(v.people>=1)) throw new Error("Enter the bill and at least 1 person.");
     var taxAmt=v.total*(v.tax||0)/100, tipAmt=v.total*(v.tip||0)/100, grand=v.total+taxAmt+tipAmt;
-    return {headline:uMoney(grand/v.people)+" per person", text:"Subtotal: "+uMoney(v.total)+"\nTax ("+uFmt(v.tax||0)+"%): "+uMoney(taxAmt)+"\nTip ("+uFmt(v.tip||0)+"%): "+uMoney(tipAmt)+"\nGrand total: "+uMoney(grand)+"\nEach person's share of the tip alone: "+uMoney(tipAmt/v.people), stats:[[uMoney(grand),"Grand total"],[uMoney(grand/v.people),"Each"],[uMoney(tipAmt),"Tip total"]]};
+    var rows=[10,12,15,18,20,22,25].map(function(pc){
+      var tip=v.total*pc/100, tot=v.total+taxAmt+tip;
+      return {pc:pc, tip:tip, tot:tot, each:tot/v.people};
+    });
+    tipTable.innerHTML="<table style='width:100%;border-collapse:collapse;font-size:13.5px'><tr><th style='text-align:left;padding:6px 4px;border-bottom:2px solid var(--line2)'>Tip</th><th style='text-align:right;padding:6px 4px;border-bottom:2px solid var(--line2)'>Tip amount</th><th style='text-align:right;padding:6px 4px;border-bottom:2px solid var(--line2)'>Grand total</th><th style='text-align:right;padding:6px 4px;border-bottom:2px solid var(--line2)'>Per person</th></tr>"+rows.map(function(r){
+      return "<tr"+(r.pc===(v.tip||0)? " style='font-weight:700'" : "")+"><td style='padding:6px 4px;border-bottom:1px solid var(--line)'>"+r.pc+"%</td><td style='padding:6px 4px;border-bottom:1px solid var(--line);text-align:right'>"+uMoney(r.tip)+"</td><td style='padding:6px 4px;border-bottom:1px solid var(--line);text-align:right'>"+uMoney(r.tot)+"</td><td style='padding:6px 4px;border-bottom:1px solid var(--line);text-align:right'>"+uMoney(r.each)+"</td></tr>";
+    }).join("")+"</table>";
+    return {headline:uMoney(grand/v.people)+" per person", text:"Subtotal: "+uMoney(v.total)+"\nTax ("+uFmt(v.tax||0)+"%): "+uMoney(taxAmt)+"\nTip ("+uFmt(v.tip||0)+"%): "+uMoney(tipAmt)+"\nGrand total: "+uMoney(grand)+"\nEach person's share of the tip alone: "+uMoney(tipAmt/v.people)+"\n\nTip table (10–25%) for this bill — see below:\n"+rows.map(function(r){ return "  "+r.pc+"% → tip "+uMoney(r.tip)+", total "+uMoney(r.tot)+", "+uMoney(r.each)+" each"; }).join("\n"), stats:[[uMoney(grand),"Grand total"],[uMoney(grand/v.people),"Each"],[uMoney(tipAmt),"Tip total"]]};
   }});
+  var tp=panel("Tip table — 10% to 25%");
+  tp.appendChild(el("div","hint","Tip percentages for this bill, with tax included in the totals. The row matching your chosen tip % is bold."));
+  tp.appendChild(tipTable); root.appendChild(tp);
+  if(showTipTable) setTimeout(function(){ tp.scrollIntoView({block:"start"}); }, 60);
 };
 
 BUILDERS["vat-calculator"]=function(root){
@@ -778,7 +831,9 @@ BUILDERS["working-days"]=function(root){
   run();
 };
 
-BUILDERS["duration-calculator"]=function(root){
+BUILDERS["duration-calculator"]=function(root, preset){
+  /* preset {mode:"difference"} (date-difference alias) is accepted: the
+     calendar breakdown + weekday count below are the merged-in feature. */
   uCalc(root,{title:"Duration between two moments — plus add a duration", fields:[
     {k:"a", label:"Start (date & time)", type:"datetime", def:uTodayStr()+"T09:00"},
     {k:"b", label:"End (date & time)", type:"datetime", def:uTodayStr()+"T17:30"},
@@ -790,7 +845,14 @@ BUILDERS["duration-calculator"]=function(root){
     var ms=b-a, neg=ms<0; ms=Math.abs(ms);
     var sec=Math.floor(ms/1000), d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), mi=Math.floor(sec%3600/60), s=sec%60;
     var added=new Date(a.getTime()+((v.dh||0)*3600+(v.dm||0)*60)*1000);
-    return {headline:(neg?"−":"")+d+"d "+h+"h "+mi+"m "+s+"s", text:"Total: "+uFmt(ms/1000,0)+" seconds · "+uFmt(ms/60000,2)+" minutes · "+uFmt(ms/3600000,4)+" hours · "+uFmt(ms/86400000,4)+" days\nIn weeks: "+uFmt(ms/6048e5,4)+"\n\nStart + "+uFmt(v.dh||0,0)+"h "+uFmt(v.dm||0,0)+"m = "+added.toLocaleString()+"\nEnd − start direction: "+(neg? "the end is BEFORE the start" : "the end is after the start")+".", stats:[[d+"d "+h+"h","Duration"],[uFmt(ms/3600000,2)+" h","Total hours"],[added.toLocaleTimeString(),"Start + added"]]};
+    var d1=new Date(a.getFullYear(),a.getMonth(),a.getDate()), d2=new Date(b.getFullYear(),b.getMonth(),b.getDate());
+    if(d2<d1){ var tmp=d1; d1=d2; d2=tmp; }
+    var y=d2.getFullYear()-d1.getFullYear(), mo=d2.getMonth()-d1.getMonth(), da=d2.getDate()-d1.getDate();
+    if(da<0){ mo--; da+=new Date(d2.getFullYear(), d2.getMonth(), 0).getDate(); }
+    if(mo<0){ y--; mo+=12; }
+    var days=Math.round((d2-d1)/864e5), biz=0, cur=new Date(d1);
+    for(var i=0;i<days;i++){ cur.setDate(cur.getDate()+1); var dw=cur.getDay(); if(dw!==0&&dw!==6) biz++; }
+    return {headline:(neg?"−":"")+d+"d "+h+"h "+mi+"m "+s+"s", text:"Total: "+uFmt(ms/1000,0)+" seconds · "+uFmt(ms/60000,2)+" minutes · "+uFmt(ms/3600000,4)+" hours · "+uFmt(ms/86400000,4)+" days\nIn weeks: "+uFmt(ms/6048e5,4)+"\nCalendar breakdown: "+y+" years, "+mo+" months, "+da+" days\nWeekdays (Mon–Fri) in the span: "+biz+"\n\nStart + "+uFmt(v.dh||0,0)+"h "+uFmt(v.dm||0,0)+"m = "+added.toLocaleString()+"\nEnd − start direction: "+(neg? "the end is BEFORE the start" : "the end is after the start")+".", stats:[[d+"d "+h+"h","Duration"],[uFmt(ms/3600000,2)+" h","Total hours"],[biz,"Weekdays"],[added.toLocaleTimeString(),"Start + added"]]};
   }});
 };
 
@@ -1053,6 +1115,27 @@ BUILDERS["pomodoro-timer"]=function(root){
   render();
 };
 
+/* ---- Timers (new workbench: stopwatch + timer + countdown + Pomodoro) ---- */
+BUILDERS["timers"]=function(root, preset){
+  var mode=(preset&&typeof preset.mode==="string")? preset.mode : null;
+  var valid={stopwatch:1, timer:1, countdown:1, pomodoro:1};
+  var initial=valid[mode]? mode : "stopwatch";
+  var p=panel("Timers — stopwatch, timer, countdown & Pomodoro");
+  var modeSel=select([["stopwatch","Stopwatch"],["timer","Timer"],["countdown","Countdown"],["pomodoro","Pomodoro"]], initial);
+  p.appendChild(field("Mode", modeSel)); root.appendChild(p);
+  var hosts={};
+  ["stopwatch","timer","countdown","pomodoro"].forEach(function(m){
+    var h=el("div"); h.style.display=m===initial? "":"none"; root.appendChild(h); hosts[m]=h;
+  });
+  BUILDERS["stopwatch"](hosts.stopwatch);
+  BUILDERS["timer"](hosts.timer);
+  BUILDERS["countdown-timer"](hosts.countdown);
+  BUILDERS["pomodoro-timer"](hosts.pomodoro);
+  modeSel.addEventListener("change", function(){
+    ["stopwatch","timer","countdown","pomodoro"].forEach(function(m){ hosts[m].style.display=m===modeSel.value? "":"none"; });
+  });
+};
+
 BUILDERS["wifi-qr"]=function(root){
   uQrTool(root,{title:"WiFi QR code — guests scan, phone joins", file:"wifi-qr.png", fields:[
     {k:"ssid", label:"Network name (SSID)", def:"HomeWiFi", ph:"e.g. HomeWiFi"},
@@ -1147,8 +1230,19 @@ BUILDERS["qr-scanner"]=function(root){
   window.__acceptDropped=function(f){ if(/^image\//.test(f.type)){ loadImageFile(f, function(img){ var scale=Math.min(1, 2000/img.naturalWidth); canvas.width=Math.round(img.naturalWidth*scale); canvas.height=Math.round(img.naturalHeight*scale); canvas.style.display=""; canvas.getContext("2d",{willReadFrequently:true}).drawImage(img,0,0,canvas.width,canvas.height); if(!decodeFromCanvas()){ out.textContent="No QR code found in that image."; msg(m,"err","No QR code found in the dropped image."); } }); toast("Loaded “"+f.name+"”"); } };
 };
 
-BUILDERS["barcode-generator"]=function(root){
-  uBarcodeTool(root,{title:"Barcode generator — Code 128, Code 39, EAN, UPC & more", def:"TOOLNEST-2026", ph:"Text or numbers to encode", inputLabel:"Content", formats:[["CODE128","Code 128 — text, numbers & symbols"],["CODE39","Code 39 — uppercase, numbers, - . $ / + %"],["EAN13","EAN-13 — retail (12–13 digits)"],["EAN8","EAN-8 — small retail (7–8 digits)"],["UPC","UPC-A — US retail (11–12 digits)"],["ITF14","ITF-14 — shipping cartons (13–14 digits)"],["MSI","MSI — inventory numbers"],["pharmacode","Pharmacode — pharma (3–131070)"]]});
+BUILDERS["barcode-generator"]=function(root, preset){
+  var formats=[["CODE128","Code 128 — text, numbers & symbols"],["CODE39","Code 39 — uppercase, numbers, - . $ / + %"],["EAN13","EAN-13 — retail (12–13 digits)"],["EAN8","EAN-8 — small retail (7–8 digits)"],["UPC","UPC-A — US retail (11–12 digits)"],["ITF14","ITF-14 — shipping cartons (13–14 digits)"],["MSI","MSI — inventory numbers"],["pharmacode","Pharmacode — pharma (3–131070)"]];
+  var def="TOOLNEST-2026";
+  /* Alias presets (ean-barcode / upc-barcode): uBarcodeTool defaults to the
+     first format in the list, so move the preset format first. */
+  var want=(preset&&preset.format)||null;
+  var map={"EAN-13":"EAN13","UPC-A":"UPC"};
+  var code=map[want]||null;
+  if(code){
+    formats.sort(function(a,b){ return (a[0]===code?-1:0)-(b[0]===code?-1:0); });
+    def=code==="EAN13"?"590123412345":"03600029145";
+  }
+  uBarcodeTool(root,{title:"Barcode generator — Code 128, Code 39, EAN, UPC & more", def:def, ph:"Text or numbers to encode", inputLabel:"Content", formats:formats});
 };
 
 BUILDERS["ean-barcode"]=function(root){

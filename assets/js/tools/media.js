@@ -551,14 +551,17 @@ BUILDERS["video-inspector"]=function(root){
   sh.panel.appendChild(el("div","hint","Frame rate and codec internals aren't exposed to web pages — duration, dimensions and size above are everything the browser reports. For deep codec data, a desktop tool like MediaInfo goes further."));
 };
 
-BUILDERS["video-frames"]=function(root){
+BUILDERS["video-frames"]=function(root, preset){
   var sh=p9VideoShell(root, "Video frames — extract stills");
   var mode=select([["interval","Every N seconds"],["count","N frames spread evenly"]],"interval");
   var amount=numInput(2);
+  var outSel=select([["frames","Individual frames"],["contact","Contact sheet (grid image)"]], (preset&&preset.mode==="contact")? "contact" : "frames");
   sh.panel.appendChild(field("Mode", mode));
   sh.panel.appendChild(field("Seconds between frames / number of frames", amount));
+  sh.panel.appendChild(field("Output", outSel));
   var grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px";
   sh.panel.appendChild(grid);
+  var sheetCv=el("canvas","preview"); sheetCv.style.display="none"; sh.panel.appendChild(sheetCv);
   var m=msgBox(); sh.panel.appendChild(m);
   var blobs=[];
   var row=btnRow();
@@ -577,13 +580,26 @@ BUILDERS["video-frames"]=function(root){
       await p9Seek(v, times[k]);
       var cv=p6Canvas(W, H); cv.getContext("2d").drawImage(v, 0, 0, W, H);
       var blob=await new Promise(function(r){ cv.toBlob(r, "image/png"); });
-      blobs.push({blob:blob, t:times[k]});
+      blobs.push({blob:blob, cv:cv, t:times[k]});
       var cell=el("div"); cell.innerHTML="<b>"+p9FmtTime(times[k])+"</b>";
       cv.className="preview"; cv.style.width="100%"; cell.appendChild(cv);
       (function(bl, tt){ cv.style.cursor="pointer"; cv.title="Click to download this frame"; cv.addEventListener("click", function(){ download(bl, "frame-"+tt.toFixed(1)+"s.png"); }); })(blob, times[k]);
       grid.appendChild(cell);
     }
-    msg(m,"ok",blobs.length+" frames extracted. Click any frame to download it, or ZIP them all below.");
+    if(outSel.value==="contact"&&blobs.length){
+      var n=blobs.length, cols=Math.ceil(Math.sqrt(n)), rows=Math.ceil(n/cols);
+      var cellW=480, cellH=Math.round(480*H/W), labelH=26;
+      sheetCv.width=cols*cellW; sheetCv.height=rows*(cellH+labelH); sheetCv.style.display="block";
+      var sctx=sheetCv.getContext("2d"); sctx.fillStyle="#111"; sctx.fillRect(0,0,sheetCv.width,sheetCv.height);
+      blobs.forEach(function(f,i){
+        var cx=(i%cols)*cellW, cy=Math.floor(i/cols)*(cellH+labelH);
+        sctx.drawImage(f.cv, cx, cy, cellW, cellH);
+        sctx.fillStyle="#111"; sctx.fillRect(cx, cy+cellH, cellW, labelH);
+        sctx.fillStyle="#fff"; sctx.font="600 15px ui-sans-serif, sans-serif";
+        sctx.fillText(p9FmtTime(f.t)+"  ·  frame "+(i+1), cx+8, cy+cellH+18);
+      });
+    } else { sheetCv.style.display="none"; }
+    msg(m,"ok",blobs.length+" frames extracted. "+(outSel.value==="contact"? "Contact sheet ready below — download it with the button." : "Click any frame to download it, or ZIP them all below."));
   }));
   row.appendChild(btn("Download all (ZIP)", false, async function(){
     if(!blobs.length){ msg(m,"err","Extract frames first."); return; }
@@ -593,6 +609,7 @@ BUILDERS["video-frames"]=function(root){
     var zb=await zip.generateAsync({type:"blob"});
     download(zb, "video-frames.zip");
   }));
+  row.appendChild(btn("Download contact sheet (PNG)", false, function(){ if(sheetCv.style.display!=="none") sheetCv.toBlob(function(b){ if(b) download(b, "video-contact-sheet.png"); }); else msg(m,"err","Extract frames in contact-sheet mode first."); }));
   sh.panel.appendChild(row);
 };
 

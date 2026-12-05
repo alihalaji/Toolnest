@@ -1,4 +1,4 @@
-/* Toolnest — Business tools — 20 builders
+/* Toolnest — Business tools — 21 builders
    Split from the single-file app. Code moved verbatim, not rewritten.
    Classic scripts, loaded in order by index.html; globals are shared.
 */
@@ -43,7 +43,22 @@ BUILDERS["expense-report"]=function(root){
 
 BUILDERS["packing-slip"]=function(root){ p8Doc(root,{title:"Create a packing slip", docName:"PACKING SLIP", slugName:"packing-slip", numLabel:"Order number", numDef:"ORD-1001", extraLabel:"Ship date", extraDef:"", fromLabel:"From (sender)", fromDef:"Your Warehouse\nStreet, City", toLabel:"Ship to", toDef:"Customer Name\nDelivery address", itemsDef:"T-shirt — Blue, M | 2 | 0\nMug — Logo | 1 | 0\nSticker pack | 1 | 0", notesDef:"Prices are not shown on a packing slip — quantities are what the packer and customer check. Set unit prices to 0, or ignore the totals.", footerNote:"Please check contents on arrival and keep this slip with your order.", taxDef:0}); };
 
-BUILDERS["profit-margin"]=function(root){ p8Calc(root,{title:"Margin, markup & profit", fields:[{id:"cost",label:"Cost",def:60},{id:"price",label:"Selling price",def:100}], compute:function(v){ if(v.price<=0) throw new Error("Selling price must be above 0."); var profit=v.price-v.cost; var margin=profit/v.price*100; var markup=v.cost? profit/v.cost*100:0; return {stats:[[p8Money(profit,"USD"),"Profit per unit"],[p8Pct(margin),"Gross margin"],[p8Pct(markup),"Markup on cost"]], text:"Price "+p8Money(v.price,"USD")+" − cost "+p8Money(v.cost,"USD")+" = "+p8Money(profit,"USD")+" profit.\nMargin = profit ÷ price. Markup = profit ÷ cost. They are not the same number."}; }}); };
+BUILDERS["profit-margin"]=function(root, preset){
+  var initial=(preset&&preset.mode==="markup")? "markup" : "margin";
+  var p=panel("Margin, markup & profit");
+  var modeSel=select([["margin","Margin — from cost & price"],["markup","Markup — price from cost + markup %"]], initial);
+  p.appendChild(field("Direction", modeSel)); root.appendChild(p);
+  var marginHost=el("div"), markupHost=el("div");
+  marginHost.style.display=initial==="margin"? "":"none";
+  markupHost.style.display=initial==="markup"? "":"none";
+  root.appendChild(marginHost); root.appendChild(markupHost);
+  p8Calc(marginHost,{title:"Margin, markup & profit", fields:[{id:"cost",label:"Cost",def:60},{id:"price",label:"Selling price",def:100}], compute:function(v){ if(v.price<=0) throw new Error("Selling price must be above 0."); var profit=v.price-v.cost; var margin=profit/v.price*100; var markup=v.cost? profit/v.cost*100:0; return {stats:[[p8Money(profit,"USD"),"Profit per unit"],[p8Pct(margin),"Gross margin"],[p8Pct(markup),"Markup on cost"]], text:"Price "+p8Money(v.price,"USD")+" − cost "+p8Money(v.cost,"USD")+" = "+p8Money(profit,"USD")+" profit.\nMargin = profit ÷ price. Markup = profit ÷ cost. They are not the same number."}; }});
+  BUILDERS["markup-calculator"](markupHost);
+  modeSel.addEventListener("change", function(){
+    marginHost.style.display=modeSel.value==="margin"? "":"none";
+    markupHost.style.display=modeSel.value==="markup"? "":"none";
+  });
+};
 
 BUILDERS["markup-calculator"]=function(root){ p8Calc(root,{title:"Markup ⇄ price", fields:[{id:"cost",label:"Cost",def:60},{id:"markup",label:"Markup %",def:50},{id:"price",label:"…or selling price (to reverse-calculate)",def:90}], compute:function(v){ var fromMarkup=v.cost*(1+v.markup/100); var implied=v.cost? (v.price-v.cost)/v.cost*100:0; return {stats:[[p8Money(fromMarkup,"USD"),"Price at that markup"],[p8Pct(implied),"Markup implied by price"],[p8Money(v.price-v.cost,"USD"),"Profit at that price"]], text:"Cost × (1 + markup) = price.\nAt cost "+p8Money(v.cost,"USD")+" and "+v.markup+"% markup → "+p8Money(fromMarkup,"USD")+".\nA price of "+p8Money(v.price,"USD")+" implies a "+p8Pct(implied)+" markup."}; }}); };
 
@@ -62,6 +77,28 @@ BUILDERS["ctr-calculator"]=function(root){ p8Calc(root,{title:"Click-through rat
 BUILDERS["cpm-calculator"]=function(root){ p8Calc(root,{title:"CPM — cost per 1,000 impressions", fields:[{id:"cost",label:"Campaign cost",def:500},{id:"imp",label:"Impressions",def:250000}], compute:function(v){ if(v.imp<=0) throw new Error("Impressions must be above 0."); var cpm=v.cost/(v.imp/1000); return {stats:[[p8Money(cpm,"USD"),"CPM"],[p8Money(v.cost/Math.max(1,v.imp)*100,"USD"),"Cost per 100 impressions"],[p8Fmt(v.imp/v.cost),"Impressions per $1"]], text:"CPM = cost ÷ (impressions ÷ 1,000)."}; }}); };
 
 BUILDERS["cpc-calculator"]=function(root){ p8Calc(root,{title:"CPC — cost per click", fields:[{id:"cost",label:"Ad spend",def:800},{id:"clicks",label:"Clicks",def:640},{id:"budget",label:"Future budget to project",def:2000}], compute:function(v){ if(v.clicks<=0) throw new Error("Clicks must be above 0."); var cpc=v.cost/v.clicks; return {stats:[[p8Money(cpc,"USD"),"Cost per click"],[p8Fmt(Math.floor(v.budget/Math.max(0.01,cpc))),"Clicks from future budget"],[p8Money(v.budget,"USD"),"Projected budget"]], text:"CPC = spend ÷ clicks.\nAt this CPC, "+p8Money(v.budget,"USD")+" buys about "+p8Fmt(Math.floor(v.budget/cpc))+" clicks."}; }}); };
+
+/* ---- Marketing Rates (new workbench: conversion / CTR / CPM / CPC / ROAS) ---- */
+BUILDERS["marketing-rates"]=function(root, preset){
+  var metric=(preset&&typeof preset.metric==="string")? preset.metric : null;
+  var valid={conversion:1, ctr:1, cpm:1, cpc:1, roas:1};
+  var initial=valid[metric]? metric : "conversion";
+  var p=panel("Marketing rates — pick a metric");
+  var metricSel=select([["conversion","Conversion rate"],["ctr","CTR — click-through rate"],["cpm","CPM — cost per 1,000 impressions"],["cpc","CPC — cost per click"],["roas","ROAS — return on ad spend"]], initial);
+  p.appendChild(field("Metric", metricSel)); root.appendChild(p);
+  var hosts={};
+  ["conversion","ctr","cpm","cpc","roas"].forEach(function(m){
+    var h=el("div"); h.style.display=m===initial? "":"none"; root.appendChild(h); hosts[m]=h;
+  });
+  BUILDERS["conversion-rate"](hosts.conversion);
+  BUILDERS["ctr-calculator"](hosts.ctr);
+  BUILDERS["cpm-calculator"](hosts.cpm);
+  BUILDERS["cpc-calculator"](hosts.cpc);
+  BUILDERS["roas-calculator"](hosts.roas);
+  metricSel.addEventListener("change", function(){
+    ["conversion","ctr","cpm","cpc","roas"].forEach(function(m){ hosts[m].style.display=m===metricSel.value? "":"none"; });
+  });
+};
 
 BUILDERS["invoice-hours"]=function(root){
   var p=panel("Billable hours → invoice total");

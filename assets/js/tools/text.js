@@ -6,7 +6,7 @@
 
 
 /* ---- Word Counter ---- */
-BUILDERS["word-counter"]=function(root){
+BUILDERS["word-counter"]=function(root, preset){
   var p=panel("Count words & more");
   var fi=fileInput(".txt,.md,text/plain");
   var input=area("Paste or type your text…", true);
@@ -14,8 +14,26 @@ BUILDERS["word-counter"]=function(root){
   p.appendChild(field("Open a text file", fi));
   p.appendChild(field("Your text", input));
   var stats=el("div","kv"); p.appendChild(stats);
-  var top=outBox(); p.appendChild(el("h3","","Most-used words")); p.appendChild(top);
+  var tabNames=[["words","Words"],["sentences","Sentences"],["paragraphs","Paragraphs"],["lines","Lines"],["reading","Reading"]];
+  var tabTitles={words:"Most-used words", sentences:"Sentences", paragraphs:"Paragraphs", lines:"Lines", reading:"Reading & speaking time"};
+  var activeTab="words";
+  var tabBtns={};
+  var tabsRow=btnRow();
+  tabNames.forEach(function(t){
+    var b=btn(t[1], t[0]==="words", function(){ setTab(t[0]); });
+    tabBtns[t[0]]=b; tabsRow.appendChild(b);
+  });
+  p.appendChild(tabsRow);
+  var topTitle=el("h3","","Most-used words"); p.appendChild(topTitle);
+  var top=outBox(); p.appendChild(top);
   root.appendChild(p);
+  function setTab(name){
+    if(!tabBtns[name]) name="words";
+    activeTab=name;
+    tabNames.forEach(function(t){ tabBtns[t[0]].classList.toggle("primary", t[0]===name); });
+    topTitle.textContent=tabTitles[name];
+    run();
+  }
   function run(){
     var t=input.value;
     var words=t.trim()? t.trim().split(/\s+/).filter(Boolean) : [];
@@ -28,15 +46,29 @@ BUILDERS["word-counter"]=function(root){
       '<div class="k"><b>'+sentences+'</b><span>Sentences</span></div>'+
       '<div class="k"><b>'+paras+'</b><span>Paragraphs</span></div>'+
       '<div class="k"><b>'+Math.max(1, Math.round(words.length/200))+' min</b><span>Reading time · '+Math.max(1,Math.round(words.length/130))+' min speaking</span></div>';
-    var freq={};
-    words.forEach(function(w){ var k=w.toLowerCase().replace(/^[^\w]+|[^\w]+$/g,""); if(k.length>2) freq[k]=(freq[k]||0)+1; });
-    var sorted=Object.keys(freq).sort(function(x,y){ return freq[y]-freq[x]; }).slice(0,10);
-    top.textContent=sorted.length? sorted.map(function(k,i){ return (i+1)+". "+k+" — "+freq[k]+"×"; }).join("\n") : "Type at least a few words to see frequencies.";
+    var s=textStats(t);
+    if(activeTab==="sentences"){
+      var lens=s.sentences.map(function(x){ return x.trim().split(/\s+/).filter(Boolean).length; });
+      top.textContent=s.sentences.length? s.sentences.map(function(x,i){ return (i+1)+". ("+lens[i]+" words) "+x.trim(); }).join("\n") : "No sentences found — end sentences with . ! or ?";
+    } else if(activeTab==="paragraphs"){
+      top.textContent=s.paras.length? s.paras.map(function(pp,i){ var w=pp.trim().split(/\s+/).filter(Boolean).length; var sen=(pp.match(/[^.!?]+[.!?]+/g)||[]).length||1; return "Paragraph "+(i+1)+": "+w+" words · "+sen+" sentence"+(sen===1?"":"s")+"\n"+pp.trim(); }).join("\n\n") : "No paragraphs yet.";
+    } else if(activeTab==="lines"){
+      top.textContent=s.lines.length? s.lines.map(function(l,i){ return (i+1)+". ("+l.length+" chars) "+l; }).join("\n") : "No lines yet.";
+    } else if(activeTab==="reading"){
+      var s2=textStats(t);
+      function fmt(wpm){ var mins=s2.wordCount/wpm; if(mins<1) return Math.max(1,Math.round(mins*60))+" sec"; return (Math.round(mins*10)/10)+" min"; }
+      top.textContent="Words: "+s2.wordCount+"\n\nReading (silent):\n  Slow (150 wpm): "+fmt(150)+"\n  Average (200 wpm): "+fmt(200)+"\n  Fast (300 wpm): "+fmt(300)+"\n\nSpeaking aloud:\n  Slow (110 wpm): "+fmt(110)+"\n  Conversational (150 wpm): "+fmt(150)+"\n  Fast (180 wpm): "+fmt(180);
+    } else {
+      var freq={};
+      words.forEach(function(w){ var k=w.toLowerCase().replace(/^[^\w]+|[^\w]+$/g,""); if(k.length>2) freq[k]=(freq[k]||0)+1; });
+      var sorted=Object.keys(freq).sort(function(x,y){ return freq[y]-freq[x]; }).slice(0,10);
+      top.textContent=sorted.length? sorted.map(function(k,i){ return (i+1)+". "+k+" — "+freq[k]+"×"; }).join("\n") : "Type at least a few words to see frequencies.";
+    }
   }
   input.addEventListener("input", run);
   fi.addEventListener("change", function(){ var f=fi.files[0]; if(f) f.text().then(function(t){ input.value=t; run(); }); });
   window.__acceptDropped=function(f){ f.text().then(function(t){ input.value=t; run(); toast("Loaded “"+f.name+"”"); }); };
-  run();
+  if(preset && preset.tab && tabBtns[preset.tab]) setTab(preset.tab); else run();
 };
 
 
@@ -61,7 +93,40 @@ BUILDERS["find-replace"]=function(root){ textTool(root,{title:"Find & replace", 
 
 
 /* Case tools */
-BUILDERS["case-converter"]=function(root){ textTool(root,{title:"All cases at once", sample:"hello world from toolnest", transform:function(txt){ return "UPPERCASE:       "+txt.toUpperCase()+"\nlowercase:       "+txt.toLowerCase()+"\nTitle Case:      "+toTitle(txt)+"\nSentence case:   "+toSentenceCase(txt)+"\ncamelCase:       "+toCamel(txt)+"\nPascalCase:      "+toPascal(txt)+"\nsnake_case:      "+toSnake(txt)+"\nkebab-case:      "+toKebab(txt)+"\nCONSTANT_CASE:   "+toConstant(txt)+"\ndot.case:        "+toDot(txt)+"\npath/case:       "+toPathCase(txt)+"\naLtErNaTiNg:     "+txt.split("").map(function(ch,i){return i%2? ch.toUpperCase():ch.toLowerCase();}).join(""); }}); };
+var CASE_FNS={
+  upper:function(t){ return t.toUpperCase(); },
+  lower:function(t){ return t.toLowerCase(); },
+  title:function(t){ return toTitle(t); },
+  sentence:function(t){ return toSentenceCase(t); },
+  camel:function(t){ return toCamel(t); },
+  pascal:function(t){ return toPascal(t); },
+  snake:function(t){ return toSnake(t); },
+  kebab:function(t){ return toKebab(t); },
+  constant:function(t){ return toConstant(t); },
+  dot:function(t){ return toDot(t); },
+  path:function(t){ return toPathCase(t); },
+  alternating:function(t){ return t.split("").map(function(ch,i){ return i%2? ch.toUpperCase():ch.toLowerCase(); }).join(""); }
+};
+var CASE_LABELS=[["upper","UPPER"],["lower","lower"],["title","Title"],["sentence","Sentence"],["camel","camel"],["pascal","Pascal"],["snake","snake"],["kebab","kebab"],["constant","CONSTANT"],["dot","dot"],["path","path"],["alternating","alternating"]];
+
+BUILDERS["case-converter"]=function(root, preset){
+  var api=textTool(root,{title:"All cases at once", sample:"hello world from toolnest", transform:function(txt){ return "UPPERCASE:       "+txt.toUpperCase()+"\nlowercase:       "+txt.toLowerCase()+"\nTitle Case:      "+toTitle(txt)+"\nSentence case:   "+toSentenceCase(txt)+"\ncamelCase:       "+toCamel(txt)+"\nPascalCase:      "+toPascal(txt)+"\nsnake_case:      "+toSnake(txt)+"\nkebab-case:      "+toKebab(txt)+"\nCONSTANT_CASE:   "+toConstant(txt)+"\ndot.case:        "+toDot(txt)+"\npath/case:       "+toPathCase(txt)+"\naLtErNaTiNg:     "+txt.split("").map(function(ch,i){return i%2? ch.toUpperCase():ch.toLowerCase();}).join(""); }});
+  var wrap=el("div");
+  wrap.appendChild(el("h3","","Copy one case"));
+  var row=btnRow(); wrap.appendChild(row);
+  var btns={};
+  CASE_LABELS.forEach(function(pair){
+    var key=pair[0], label=pair[1];
+    var b=btn("Copy "+label, false, function(){ var v=CASE_FNS[key](api.input.value); if(v) copyText(v); else toast("Nothing to copy yet"); });
+    btns[key]=b; row.appendChild(b);
+  });
+  api.out.parentNode.insertBefore(wrap, api.out.nextSibling);
+  if(preset && preset.case && btns[preset.case]){
+    btns[preset.case].classList.add("primary");
+    var target=btns[preset.case];
+    setTimeout(function(){ target.scrollIntoView({block:"nearest"}); }, 30);
+  }
+};
 
 
 /* Extractors */
@@ -76,6 +141,40 @@ BUILDERS["extract-mentions"]=function(root){ extractorTool(root,function(){retur
 BUILDERS["extract-numbers"]=function(root){ extractorTool(root,function(){return /-?[$£€]?\d[\d,]*(?:\.\d+)?%?/g;}, SAMPLE_CONTACT); };
 
 BUILDERS["extract-phone-numbers"]=function(root){ textTool(root,{title:"Extract phone numbers", sample:SAMPLE_CONTACT, transform:function(txt){ var m=txt.match(/\+?\(?\d[\d\s().-]{6,}\d/g)||[]; m=m.filter(function(x){ return (x.replace(/\D/g,"").length>=7); }).map(function(x){return x.trim();}); var seen={}, out=[]; m.forEach(function(x){ if(!seen[x]){seen[x]=1; out.push(x);} }); return {text:out.join("\n"), stats:kvStats([[out.length,"Phone numbers found"]])}; }}); };
+
+/* Extract any type — workbench for the six single-type extractors */
+BUILDERS["extract-text"]=function(root, preset){
+  var TYPES=[
+    ["urls","URLs",function(){ return /\b(?:https?:\/\/|www\.)[^\s<>"')]+/gi; }],
+    ["emails","Emails",function(){ return /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g; }],
+    ["hashtags","Hashtags",function(){ return /#[\p{L}\p{N}_]+/gu; }],
+    ["mentions","Mentions",function(){ return /@[A-Za-z0-9_.]+/g; }],
+    ["numbers","Numbers",function(){ return /-?[$£€]?\d[\d,]*(?:\.\d+)?%?/g; }],
+    ["phones","Phone numbers",null]
+  ];
+  var typeMap={}; TYPES.forEach(function(t){ typeMap[t[0]]=t; });
+  var startType=(preset && preset.type && typeMap[preset.type])? preset.type : "urls";
+  textTool(root,{title:"Extract from text", sample:SAMPLE_CONTACT, outputLabel:"Extracted — one per line",
+    controls:function(c,ctx,refresh){
+      ctrlSelect(c,"What to extract",TYPES.map(function(t){ return [t[0],t[1]]; }),"type",ctx,refresh,startType);
+      ctrlCheck(c,"Remove duplicates","dedupe",ctx,refresh,true);
+      ctrlCheck(c,"Sort A–Z","sort",ctx,refresh,true);
+    },
+    transform:function(txt,ctx){
+      var kind=ctx.options.type||"urls";
+      var matches;
+      if(kind==="phones"){
+        matches=(txt.match(/\+?\(?\d[\d\s().-]{6,}\d/g)||[]).filter(function(x){ return (x.replace(/\D/g,"").length>=7); }).map(function(x){ return x.trim(); });
+      } else {
+        var re=typeMap[kind][2]();
+        matches=(txt.match(re)||[]).map(function(x){ return x.trim(); }).filter(Boolean);
+      }
+      var total=matches.length;
+      if(ctx.options.dedupe){ var seen={}; matches=matches.filter(function(x){ var k=x.toLowerCase(); if(seen[k]) return false; seen[k]=1; return true; }); }
+      if(ctx.options.sort) matches.sort(function(a,b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
+      return {text:matches.join("\n"), stats:kvStats([[total,"Found"],[matches.length,"After dedupe / sort"]]), msg:matches.length? total+" found · "+matches.length+" shown." : "Nothing found in that text.", msgKind:matches.length?"ok":"info"};
+    }});
+};
 
 BUILDERS["character-counter"]=function(root){ textTool(root,{title:"Character counter", sample:SAMPLE_TEXT, transform:function(txt){ var s=textStats(txt); var summary="Characters: "+s.chars+"\nCharacters (no spaces): "+s.charsNoSpace+"\nBytes (UTF-8): "+s.bytes+"\nWords: "+s.wordCount+"\nLines: "+s.lineCount+"\n\nPlatform headroom:\nX / Twitter post: "+(280-s.chars>=0? (280-s.chars)+" left":""+(s.chars-280)+" over")+" (280)\nInstagram caption: "+(2200-s.chars)+" left (2,200)\nLinkedIn post: "+(3000-s.chars)+" left (3,000)\nMeta description: "+(160-s.chars>=0? (160-s.chars)+" left":(s.chars-160)+" over — aim for ≤160")+" (160)"; return {text:summary, stats:kvStats([[s.chars,"Characters"],[s.charsNoSpace,"No spaces"],[s.bytes,"Bytes UTF-8"],[s.wordCount,"Words"]])}; }}); };
 
@@ -98,6 +197,26 @@ BUILDERS["smart-quotes"]=function(root){ textTool(root,{title:"Smart quotes", sa
 BUILDERS["duplicate-word-finder"]=function(root){ textTool(root,{title:"Duplicate words", sample:"the cat and the dog went to the park and the cat ran and ran", transform:function(txt){ var words=(txt.toLowerCase().match(/[a-z0-9']+/g)||[]); var freq={}; words.forEach(function(w){freq[w]=(freq[w]||0)+1;}); var dups=Object.keys(freq).filter(function(w){return freq[w]>1;}).sort(function(a,b){return freq[b]-freq[a];}); var doubled=[]; var re=/\b(\w+)\s+\1\b/gi, m; while((m=re.exec(txt))!==null) doubled.push(m[0]); var out="Repeated words (more than once):\n"+(dups.length? dups.map(function(w){return w+" — "+freq[w]+"×";}).join("\n"):"None found.")+"\n\nDoubled words side-by-side (like 'the the'):\n"+(doubled.length? doubled.join("\n"):"None found."); return {text:out, stats:kvStats([[dups.length,"Words repeated"],[doubled.length,"Doubled pairs"],[words.length,"Total words"]])}; }}); };
 
 BUILDERS["repeated-phrase-finder"]=function(root){ textTool(root,{title:"Repeated phrases", sample:"the quick brown fox jumps. The quick brown fox runs. A quick brown fox sleeps.", controls:function(c,ctx,r){ ctrlSelect(c,"Phrase length",[["2","2 words"],["3","3 words"],["4","4 words"]],"n",ctx,r,"3"); }, transform:function(txt,ctx){ var n=parseInt(ctx.options.n||"3",10); var words=(txt.toLowerCase().match(/[a-z0-9']+/g)||[]); var freq={}; for(var i=0;i+n<=words.length;i++){ var ph=words.slice(i,i+n).join(" "); freq[ph]=(freq[ph]||0)+1; } var reps=Object.keys(freq).filter(function(k){return freq[k]>1;}).sort(function(a,b){return freq[b]-freq[a];}); return {text: reps.length? reps.map(function(k){return '"'+k+'" — '+freq[k]+"×";}).join("\n"):"No repeated "+n+"-word phrases found.", stats:kvStats([[reps.length,"Repeated phrases"]])}; }}); };
+
+/* Repetition finder — words (n = 1) and phrases (n = 2–4) in one tool */
+BUILDERS["repetition-finder"]=function(root, preset){
+  var pn=preset && preset.n!=null? parseInt(preset.n,10) : NaN;
+  var startN=(pn>=1 && pn<=4)? String(pn) : "1";
+  textTool(root,{title:"Repetition finder", sample:"the cat and the dog went to the park and the cat ran and ran. The quick brown fox jumps. The quick brown fox runs. A quick brown fox sleeps.", controls:function(c,ctx,r){ ctrlSelect(c,"Repeat unit",[["1","Single words (n = 1)"],["2","2-word phrases"],["3","3-word phrases"],["4","4-word phrases"]],"n",ctx,r,startN); }, transform:function(txt,ctx){
+    var n=parseInt(ctx.options.n||"1",10);
+    var words=(txt.toLowerCase().match(/[a-z0-9']+/g)||[]);
+    if(n===1){
+      var freq={}; words.forEach(function(w){ freq[w]=(freq[w]||0)+1; });
+      var dups=Object.keys(freq).filter(function(w){ return freq[w]>1; }).sort(function(a,b){ return freq[b]-freq[a]; });
+      var doubled=[]; var re=/\b(\w+)\s+\1\b/gi, m; while((m=re.exec(txt))!==null) doubled.push(m[0]);
+      var out="Repeated words (more than once):\n"+(dups.length? dups.map(function(w){ return w+" — "+freq[w]+"×"; }).join("\n"):"None found.")+"\n\nDoubled words side-by-side (like 'the the'):\n"+(doubled.length? doubled.join("\n"):"None found.");
+      return {text:out, stats:kvStats([[dups.length,"Words repeated"],[doubled.length,"Doubled pairs"],[words.length,"Total words"]])};
+    }
+    var freq2={}; for(var i=0;i+n<=words.length;i++){ var ph=words.slice(i,i+n).join(" "); freq2[ph]=(freq2[ph]||0)+1; }
+    var reps=Object.keys(freq2).filter(function(k){ return freq2[k]>1; }).sort(function(a,b){ return freq2[b]-freq2[a]; });
+    return {text: reps.length? reps.map(function(k){ return '"'+k+'" — '+freq2[k]+"×"; }).join("\n"):"No repeated "+n+"-word phrases found.", stats:kvStats([[reps.length,"Repeated phrases"]])};
+  }});
+};
 
 BUILDERS["markdown-editor"]=function(root){ textTool(root,{title:"Markdown editor", sample:SAMPLE_MD, preview:true, outputLabel:"HTML output", transform:function(txt){ return {text:mdToHtml(txt), html:mdToHtml(txt)}; }}); };
 
@@ -143,7 +262,37 @@ BUILDERS["small-caps-text"]=function(root){ textTool(root,{title:"Small caps tex
 
 BUILDERS["bubble-text"]=function(root){ textTool(root,{title:"Bubble text", sample:"Hello 123", transform:function(t){return toBubble(t);}}); };
 
-BUILDERS["fancy-text-generator"]=function(root){ textTool(root,{title:"Fancy text — all styles", sample:"Hello from Toolnest", transform:function(t){ return "Bold:        "+toBold(t)+"\nItalic:      "+toItalic(t)+"\nBold italic: "+mapRange(t,0x1D468,0x1D482,null)+"\nScript:      "+toScript(t)+"\nBubble:      "+toBubble(t)+"\nSmall caps:  "+toSmallCaps(t)+"\nStrike:      "+toStrike(t)+"\nUpside down: "+toUpside(t)+"\nMonospace:   "+mapRange(t,0x1D670,0x1D68A,0x1D7F6)+"\nDouble-struck: "+mapRange(t,0x1D538,0x1D552,0x1D7D8); }}); };
+var FANCY_STYLES=[
+  ["bold","Bold",function(t){ return toBold(t); }],
+  ["italic","Italic",function(t){ return toItalic(t); }],
+  ["bold-italic","Bold italic",function(t){ return mapRange(t,0x1D468,0x1D482,null); }],
+  ["script","Script",function(t){ return toScript(t); }],
+  ["bubble","Bubble",function(t){ return toBubble(t); }],
+  ["smallcaps","Small caps",function(t){ return toSmallCaps(t); }],
+  ["strike","Strike",function(t){ return toStrike(t); }],
+  ["upside-down","Upside down",function(t){ return toUpside(t); }],
+  ["monospace","Monospace",function(t){ return mapRange(t,0x1D670,0x1D68A,0x1D7F6); }],
+  ["double-struck","Double-struck",function(t){ return mapRange(t,0x1D538,0x1D552,0x1D7D8); }]
+];
+
+BUILDERS["fancy-text-generator"]=function(root, preset){
+  var api=textTool(root,{title:"Fancy text — all styles", sample:"Hello from Toolnest", transform:function(t){ return "Bold:        "+toBold(t)+"\nItalic:      "+toItalic(t)+"\nBold italic: "+mapRange(t,0x1D468,0x1D482,null)+"\nScript:      "+toScript(t)+"\nBubble:      "+toBubble(t)+"\nSmall caps:  "+toSmallCaps(t)+"\nStrike:      "+toStrike(t)+"\nUpside down: "+toUpside(t)+"\nMonospace:   "+mapRange(t,0x1D670,0x1D68A,0x1D7F6)+"\nDouble-struck: "+mapRange(t,0x1D538,0x1D552,0x1D7D8); }});
+  var wrap=el("div");
+  wrap.appendChild(el("h3","","Copy one style"));
+  var row=btnRow(); wrap.appendChild(row);
+  var btns={};
+  FANCY_STYLES.forEach(function(st){
+    var key=st[0], label=st[1], fn=st[2];
+    var b=btn("Copy "+label, false, function(){ var v=fn(api.input.value); if(v) copyText(v); else toast("Nothing to copy yet"); });
+    btns[key]=b; row.appendChild(b);
+  });
+  api.out.parentNode.insertBefore(wrap, api.out.nextSibling);
+  if(preset && preset.style && btns[preset.style]){
+    btns[preset.style].classList.add("primary");
+    var target=btns[preset.style];
+    setTimeout(function(){ target.scrollIntoView({block:"nearest"}); }, 30);
+  }
+};
 
 BUILDERS["fancy-to-plain-text"]=function(root){ textTool(root,{title:"Fancy to plain", sample:"𝗛𝗲𝗹𝗹𝗼 Ⓑⓤⓑⓑⓛⓔ ꜱᴍᴀʟʟ", transform:function(t){ var s=t.normalize("NFKD").replace(/[\u0336]/g,""); var rev={}; Object.keys(SMALLCAPS_MAP).forEach(function(k){ rev[SMALLCAPS_MAP[k]]=k.toUpperCase(); }); var bCaps="ABCDEFGHIJKLMNOPQRSTUVWXYZ", bLows="abcdefghijklmnopqrstuvwxyz", bDigs="0123456789", bChars=BUBBLE.split(""); var bubbleRev={}; bChars.forEach(function(ch,i){ if(i<26) bubbleRev[ch]=bCaps[i]; else if(i<52) bubbleRev[ch]=bLows[i-26]; else if(i<62) bubbleRev[ch]=bDigs[i-52]; }); s=s.split("").map(function(ch){ if(rev[ch]) return rev[ch]; if(bubbleRev[ch]) return bubbleRev[ch]; return ch; }).join(""); s=s.replace(/[^\x00-\x7F]/g,function(ch){ var n=ch.normalize("NFKD").replace(/[\u0300-\u036f]/g,""); return n!==ch? n: ch; }); return s; }}); };
 

@@ -4,6 +4,30 @@
 */
 "use strict";
 
+/* ---- Alias presets ----
+   Alias routes (e.g. #/tool/jpg-to-png) resolve to a surviving tool and pass a
+   preset object as the builder's 2nd argument (also mirrored on
+   window.__toolPreset). p6Preset normalises it; unknown keys are ignored and
+   every builder falls back to its default UI. */
+function p6Preset(preset){
+  var p=(preset&&typeof preset==="object")?preset:(window.__toolPreset||null);
+  return (p&&typeof p==="object")?p:null;
+}
+function p6PresetPick(preset, key, allowed){
+  var p=p6Preset(preset); if(!p) return null;
+  var v=p[key]; if(typeof v!=="string") return null;
+  if(allowed && allowed.indexOf(v)<0) return null;
+  return v;
+}
+/* Scroll a section into view and briefly outline it (alias presets that
+   focus a section, e.g. {section:"print"} or {mode:"flip"}). */
+function p6Flash(node){
+  if(!node || !node.scrollIntoView) return;
+  node.scrollIntoView({behavior:"smooth", block:"start"});
+  node.style.outline="2px solid #0071e3"; node.style.outlineOffset="4px"; node.style.borderRadius="12px";
+  setTimeout(function(){ node.style.outline=""; node.style.outlineOffset=""; }, 2600);
+}
+
 
 /* ---- Photo Editor ---- */
 BUILDERS["photo-editor"]=function(root){
@@ -45,14 +69,20 @@ BUILDERS["photo-editor"]=function(root){
 
 
 /* ---- Image Compressor ---- */
-BUILDERS["image-compress"]=function(root){
+BUILDERS["image-compress"]=function(root, preset){
+  /* Preset {mode:"optimize"} (image-optimizer alias) needs no UI change —
+     the max-dimension + format options below are the point; accept & ignore. */
+  p6Preset(preset);
   var shell=imageToolShell(root,{label:"Choose an image to compress"});
   var p=panel("Compression");
   var fmt=select([["image/jpeg","JPEG — smallest for photos"],["image/webp","WebP — modern, smaller"],["image/png","PNG — lossless"]],"image/jpeg");
   var q=range(10,100,80);
   var qv=el("span","mono","80%"); qv.style.fontWeight="700";
   var f1=field("Quality — ", q); f1.querySelector("label").appendChild(qv);
-  p.appendChild(field("Output format", fmt)); p.appendChild(f1);
+  var maxd=range(0,4000,0,50);
+  var mdv=el("span","mono","Original size"); mdv.style.fontWeight="700";
+  var f2=field("Max dimension (longest side, 0 = original) — ", maxd); f2.querySelector("label").appendChild(mdv);
+  p.appendChild(field("Output format", fmt)); p.appendChild(f1); p.appendChild(f2);
   var stats=el("div","kv"); stats.hidden=true; p.appendChild(stats);
   var m=msgBox(); p.appendChild(m);
   var row=btnRow();
@@ -63,7 +93,9 @@ BUILDERS["image-compress"]=function(root){
   p.appendChild(row); root.appendChild(p);
   function render(cb){
     var img=shell.state.img; if(!img) return;
-    shell.canvas.width=img.naturalWidth; shell.canvas.height=img.naturalHeight;
+    var md=parseInt(maxd.value,10)||0, sc=1;
+    if(md>0 && Math.max(img.naturalWidth,img.naturalHeight)>md) sc=md/Math.max(img.naturalWidth,img.naturalHeight);
+    shell.canvas.width=Math.max(1,Math.round(img.naturalWidth*sc)); shell.canvas.height=Math.max(1,Math.round(img.naturalHeight*sc));
     var ctx=shell.canvas.getContext("2d");
     if(fmt.value==="image/jpeg"){ ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,shell.canvas.width,shell.canvas.height); }
     drawCover(ctx, img, shell.canvas.width, shell.canvas.height);
@@ -77,17 +109,27 @@ BUILDERS["image-compress"]=function(root){
   }
   q.addEventListener("input", function(){ qv.textContent=q.value+"%"; render(); });
   fmt.addEventListener("change", render);
+  maxd.addEventListener("input", function(){ mdv.textContent=(parseInt(maxd.value,10)||0)===0?"Original size":maxd.value+" px"; render(); });
   var chk=setInterval(function(){ if(shell.state.img && stats.hidden){ render(); } if(!document.body.contains(root)) clearInterval(chk); }, 400);
 };
 
 
 /* ---- Image Converter ---- */
-BUILDERS["image-convert"]=function(root){
+BUILDERS["image-convert"]=function(root, preset){
+  /* Presets {from:"jpg"|"png"|"webp"|"avif"|"bmp"|"gif", to:"jpg"|"png"|"webp"}.
+     The "from" is normally read from the dropped file — the select below is
+     an expected-format hint that warns on mismatch. */
+  var from=p6PresetPick(preset,"from",["jpg","png","webp","avif","bmp","gif"]);
+  var to=p6PresetPick(preset,"to",["jpg","png","webp"]);
+  var toMime={jpg:"image/jpeg", png:"image/png", webp:"image/webp"};
   var shell=imageToolShell(root,{label:"Choose an image to convert"});
   var p=panel("Convert to");
-  var fmt=select([["image/png","PNG"],["image/jpeg","JPEG"],["image/webp","WebP"]],"image/png");
+  var fromSel=select([["auto","Auto — read from the file you drop"],["jpg","JPG"],["png","PNG"],["webp","WebP"],["avif","AVIF"],["bmp","BMP"],["gif","GIF"]], from||"auto");
+  var fmt=select([["image/png","PNG"],["image/jpeg","JPEG"],["image/webp","WebP"]], to?toMime[to]:"image/png");
   var q=range(10,100,92); var qv=el("span","mono","92%"); qv.style.fontWeight="700";
   var f1=field("Quality (JPEG / WebP) — ", q); f1.querySelector("label").appendChild(qv);
+  p.appendChild(field("Source format (expected)", fromSel));
+  p.appendChild(el("div","hint","The source format is normally read from the file itself — this setting only labels the conversion and warns you if the dropped file doesn't match it."));
   p.appendChild(field("Target format", fmt)); p.appendChild(f1);
   var m=msgBox(); p.appendChild(m);
   var row=btnRow();
@@ -101,13 +143,29 @@ BUILDERS["image-convert"]=function(root){
   }));
   p.appendChild(row); root.appendChild(p);
   q.addEventListener("input", function(){ qv.textContent=q.value+"%"; });
+  var warned=false;
+  fromSel.addEventListener("change", function(){ warned=false; });
+  var chk=setInterval(function(){
+    if(!document.body.contains(root)){ clearInterval(chk); return; }
+    if(!shell.state.img || fromSel.value==="auto" || warned) return;
+    var f=shell.state.file, mimeMap={jpg:"image/jpeg",png:"image/png",webp:"image/webp",avif:"image/avif",bmp:"image/bmp",gif:"image/gif"};
+    var actual=f&&f.type?f.type:"";
+    if(actual && actual!==mimeMap[fromSel.value]){ warned=true; msg(m,"info","Heads up: that file looks like "+actual.replace("image/","").toUpperCase()+", not "+fromSel.value.toUpperCase()+" — converting it anyway."); }
+  }, 500);
 };
 
 
 /* ---- Image Resize ---- */
-BUILDERS["image-resize"]=function(root){
+BUILDERS["image-resize"]=function(root, preset){
+  /* Preset {preset:"social"} (social-image-resizer alias) opens on the
+     platform presets — Instagram square by default. */
+  var social=p6PresetPick(preset,"preset",["social"])==="social";
   var shell=imageToolShell(root,{label:"Choose an image to resize"});
   var p=panel("New size");
+  var PLATFORMS=[["1920x1080","YouTube thumbnail / landscape — 1920 × 1080"],["1080x1080","Instagram square — 1080 × 1080"],["1080x1350","Instagram portrait — 1080 × 1350"],["1080x1920","Story / Reel — 1080 × 1920"],["1200x630","Open Graph / link preview — 1200 × 630"],["1500x500","X header — 1500 × 500"],["820x312","Facebook cover — 820 × 312"],["512x512","App icon — 512 × 512"]];
+  var platSel=select([["","Custom size — use the width / height below"]].concat(PLATFORMS.map(function(pl){ return [pl[0], pl[1]]; })), social?"1080x1080":"");
+  p.appendChild(field("Platform preset", platSel));
+  platSel.addEventListener("change", function(){ if(!platSel.value) return; var d=platSel.value.split("x"); wIn.value=d[0]; hIn.value=d[1]; });
   var wIn=numInput(), hIn=numInput();
   var lock=el("input"); lock.type="checkbox"; lock.checked=true;
   var lockLabel=el("label","ck"); lockLabel.appendChild(lock); lockLabel.appendChild(document.createTextNode(" Lock aspect ratio"));
@@ -133,11 +191,31 @@ BUILDERS["image-resize"]=function(root){
     drawCover(ctx, img, W, H);
     shell.canvas.toBlob(function(blob){ if(blob){ download(blob,"resized-"+W+"x"+H+"."+fmt.value.split("/")[1].replace("jpeg","jpg")); msg(m,"ok","Resized to "+W+" × "+H+" — "+fmtBytes(blob.size)+"."); } }, fmt.value, 0.92);
   }));
+  row.appendChild(btn("Download all platform sizes (ZIP)", false, async function(){
+    var img=shell.state.img; if(!img){ msg(m,"err","Choose an image first."); return; }
+    if(!libGuard("JSZip","JSZip")) return;
+    try{
+      msg(m,"info","Exporting "+PLATFORMS.length+" platform sizes…");
+      var zip=new JSZip();
+      for(var i=0;i<PLATFORMS.length;i++){
+        var d=PLATFORMS[i][0].split("x"), W=parseInt(d[0],10), H=parseInt(d[1],10);
+        var cv=p6Canvas(W,H), x=cv.getContext("2d");
+        if(fmt.value==="image/jpeg"){ x.fillStyle="#fff"; x.fillRect(0,0,W,H); }
+        drawCover(x, img, W, H);
+        var blob=await new Promise(function(res){ cv.toBlob(res, fmt.value, 0.92); });
+        if(blob) zip.file("resized-"+PLATFORMS[i][0]+"."+fmt.value.split("/")[1].replace("jpeg","jpg"), blob);
+      }
+      var zb=await zip.generateAsync({type:"blob"});
+      download(zb, "platform-sizes.zip");
+      msg(m,"ok",PLATFORMS.length+" platform sizes zipped ("+fmtBytes(zb.size)+") in "+fmt.value.split("/")[1].toUpperCase()+".");
+    }catch(e){ msg(m,"err","Multi-export failed: "+e.message); }
+  }));
+  p.appendChild(el("div","hint","Multi-export covers every platform preset above, each fitted to its size."));
   p.appendChild(row); root.appendChild(p);
   function preview(){ /* canvas preview handled on download; keep inputs in sync */ }
   wIn.addEventListener("input", function(){ var img=shell.state.img; if(img && lock.checked && wIn.value) hIn.value=Math.round(img.naturalHeight*wIn.value/img.naturalWidth); });
   hIn.addEventListener("input", function(){ var img=shell.state.img; if(img && lock.checked && hIn.value) wIn.value=Math.round(img.naturalWidth*hIn.value/img.naturalHeight); });
-  var chk=setInterval(function(){ var img=shell.state.img; if(img && !wIn.value){ wIn.value=img.naturalWidth; hIn.value=img.naturalHeight; } if(!document.body.contains(root)) clearInterval(chk); }, 400);
+  var chk=setInterval(function(){ var img=shell.state.img; if(img && !wIn.value){ if(social && platSel.value){ var d=platSel.value.split("x"); wIn.value=d[0]; hIn.value=d[1]; } else { wIn.value=img.naturalWidth; hIn.value=img.naturalHeight; } } if(!document.body.contains(root)) clearInterval(chk); }, 400);
 };
 
 
@@ -224,9 +302,21 @@ BUILDERS["image-to-ascii"]=function(root){
   var chk=setInterval(function(){ if(shell.state.img && pre.textContent.indexOf("Choose an image")>-1) render(); if(!document.body.contains(root)) clearInterval(chk); },500);
 };
 
-BUILDERS["favicon-generator"]=function(root){
-  var p=panel("Favicon from a letter mark");
-  var mc=vMarkControls(p, {text:"T", bg:"#4f46e5", bg2:"#06b6d4", fg:"#ffffff"});
+BUILDERS["favicon-generator"]=function(root, preset){
+  /* Preset {mode:"text"} (text-favicon alias) selects the emoji / text mark. */
+  var favMode=p6PresetPick(preset,"mode",["text","letter"])||"letter";
+  var p=panel("Favicon from a letter or emoji mark");
+  var modeSel=select([["letter","Letter mark — 1–2 letters"],["text","Emoji / text mark — an emoji or 1–2 characters"]], favMode);
+  p.appendChild(field("Mark type", modeSel));
+  var mc=vMarkControls(p, {text: favMode==="text"?"😀":"T", bg:"#4f46e5", bg2:"#06b6d4", fg:"#ffffff"});
+  var modeHint=el("div","hint", favMode==="text"?"Emoji render in colour on most platforms — the mark below is drawn exactly as typed.":"A 1–2 letter mark on a gradient tile.");
+  p.appendChild(modeHint);
+  modeSel.addEventListener("change", function(){
+    var letterInp=mc.inputs[0], lab=letterInp.parentNode.querySelector("label");
+    if(modeSel.value==="text"){ letterInp.placeholder="Emoji or 1–2 characters"; if(lab) lab.textContent="Emoji / text"; if(letterInp.value==="T") letterInp.value="😀"; modeHint.textContent="Emoji render in colour on most platforms — the mark below is drawn exactly as typed."; }
+    else { letterInp.placeholder="1–2 characters"; if(lab) lab.textContent="Letter(s)"; if(letterInp.value==="😀") letterInp.value="T"; modeHint.textContent="A 1–2 letter mark on a gradient tile."; }
+    render();
+  });
   var canvas=el("canvas","preview"); canvas.width=256; canvas.height=256; canvas.style.width="128px"; canvas.style.height="128px"; p.appendChild(canvas);
   var previews=el("div"); previews.style.display="flex"; previews.style.gap="14px"; previews.style.alignItems="flex-end"; previews.style.marginTop="10px"; p.appendChild(previews);
   var m=msgBox();
@@ -497,15 +587,26 @@ BUILDERS["image-rotate"]=function(root){ fxTool(root,{title:"Rotate", outName:"r
 
 BUILDERS["image-flip"]=function(root){ fxTool(root,{title:"Flip / mirror", outName:"flipped", controls:function(p,s,d){ fxSelect(p,"Direction",[["h","Horizontal (mirror left–right)"],["v","Vertical (flip top–bottom)"],["both","Both"]],"h",s,"dir",d); }, draw:function(c,img,s){ c.width=img.naturalWidth; c.height=img.naturalHeight; var x=c.getContext("2d"); x.translate(s.dir==="h"||s.dir==="both"?c.width:0, s.dir==="v"||s.dir==="both"?c.height:0); x.scale(s.dir==="h"||s.dir==="both"?-1:1, s.dir==="v"||s.dir==="both"?-1:1); x.drawImage(img,0,0); }}); };
 
-BUILDERS["image-transform"]=function(root){ fxTool(root,{title:"Transform — resize, rotate, flip", outName:"transformed", controls:function(p,s,d){
+BUILDERS["image-transform"]=function(root, preset){
+  /* Presets {mode:"rotate"} (image-rotate alias) and {mode:"flip"}
+     (image-flip alias) scroll to and highlight that section; the
+     arbitrary-angle slider below is the image-rotate feature. */
+  var tMode=p6PresetPick(preset,"mode",["rotate","flip"]);
+  fxTool(root,{title:"Transform — resize, rotate, flip", outName:"transformed", controls:function(p,s,d){
   fxSlider(p,"Scale",10,200,100,1,"%",s,"scale",d);
-  fxSelect(p,"Rotate",[["0","None"],["90","90° clockwise"],["180","180°"],["270","90° counter-clockwise"]],"0",s,"rot",d);
-  fxCheck(p,"Flip horizontally",false,s,"fh",d); fxCheck(p,"Flip vertically",false,s,"fv",d);
+  var rotBox=el("div"); p.appendChild(rotBox);
+  fxSelect(rotBox,"Rotate",[["0","None"],["90","90° clockwise"],["180","180°"],["270","90° counter-clockwise"]],"0",s,"rot",d);
+  fxSlider(rotBox,"Arbitrary angle",-180,180,0,1,"°",s,"deg",d);
+  var flipBox=el("div"); p.appendChild(flipBox);
+  fxCheck(flipBox,"Flip horizontally",false,s,"fh",d); fxCheck(flipBox,"Flip vertically",false,s,"fv",d);
+  if(tMode==="rotate") p6Flash(rotBox);
+  else if(tMode==="flip") p6Flash(flipBox);
  }, draw:function(c,img,s){
-  var rot=parseInt(s.rot||"0",10), swap=rot%180!==0, sc=(s.scale||100)/100;
+  var rot=parseInt(s.rot||"0",10), deg=((rot+(s.deg||0))%360+360)%360, rad=deg*Math.PI/180, sc=(s.scale||100)/100;
   var W=Math.round(img.naturalWidth*sc), H=Math.round(img.naturalHeight*sc);
-  c.width=swap?H:W; c.height=swap?W:H;
-  var x=c.getContext("2d"); x.translate(c.width/2,c.height/2); x.rotate(rot*Math.PI/180); x.scale(s.fh?-1:1,s.fv?-1:1); x.drawImage(img,-W/2,-H/2,W,H);
+  var cos=Math.abs(Math.cos(rad)), sin=Math.abs(Math.sin(rad));
+  c.width=Math.round(W*cos+H*sin); c.height=Math.round(W*sin+H*cos);
+  var x=c.getContext("2d"); x.translate(c.width/2,c.height/2); x.rotate(rad); x.scale(s.fh?-1:1,s.fv?-1:1); x.drawImage(img,-W/2,-H/2,W,H);
  }}); };
 
 BUILDERS["image-border"]=function(root){ fxTool(root,{title:"Border / frame", outName:"bordered", controls:function(p,s,d){
@@ -574,17 +675,102 @@ BUILDERS["image-filters"]=function(root){ fxTool(root,{title:"Filter presets", o
   if(amt<1){ var x=c.getContext("2d"); x.globalAlpha=1-amt; x.drawImage(img,0,0); x.globalAlpha=1; }
  }}); };
 
-BUILDERS["image-effects"]=function(root){ fxTool(root,{title:"Effects studio", outName:"effects", controls:function(p,s,d){
-  fxSlider(p,"Brightness",40,180,100,1,"%",s,"br",d); fxSlider(p,"Contrast",40,180,100,1,"%",s,"ct",d); fxSlider(p,"Saturation",0,220,100,1,"%",s,"st",d);
-  fxSlider(p,"Temperature (cool ↔ warm)",-60,60,0,1,"",s,"temp",d); fxSlider(p,"Fade (lifted blacks)",0,60,0,1,"%",s,"fade",d);
-  fxSlider(p,"Grain",0,80,0,1,"%",s,"grain",d); fxSlider(p,"Vignette",0,90,0,1,"%",s,"vig",d);
- }, draw:function(c,img,s){
-  p6Filter(c,img,"brightness("+((s.br||100)/100)+") contrast("+((s.ct||100)/100)+") saturate("+((s.st||100)/100)+") sepia("+Math.max(0,(s.temp||0))/160+") hue-rotate("+Math.min(0,(s.temp||0))/4+"deg)");
-  var x=c.getContext("2d"), W=c.width, H=c.height;
-  if((s.fade||0)>0){ x.fillStyle="rgba(128,128,128,"+((s.fade)/220)+")"; x.globalCompositeOperation="overlay"; x.fillRect(0,0,W,H); x.globalCompositeOperation="source-over"; x.fillStyle="rgba(0,0,0,"+((s.fade)/300)+")"; x.fillRect(0,0,W,H); }
-  if((s.grain||0)>0){ var id=x.getImageData(0,0,W,H), dd=id.data, amt=s.grain/100*40; for(var i=0;i<dd.length;i+=4){ var n=(Math.random()-0.5)*2*amt; dd[i]+=n; dd[i+1]+=n; dd[i+2]+=n; } x.putImageData(id,0,0); }
-  if((s.vig||0)>0){ var rad=Math.sqrt(W*W+H*H)/2, gr=x.createRadialGradient(W/2,H/2,rad*0.42,W/2,H/2,rad); gr.addColorStop(0,"rgba(0,0,0,0)"); gr.addColorStop(1,"rgba(0,0,0,"+(s.vig/130)+")"); x.fillStyle=gr; x.fillRect(0,0,W,H); }
- }}); };
+BUILDERS["image-effects"]=function(root, preset){
+  /* Preset {effect:"grayscale"|"sepia"|"invert"|"duotone"|"posterize"|
+     "threshold"|"emboss"|"edge"|"sketch"|"halftone"|"pixelart"|"colorize"|
+     "vignette"|"grain"|"blur"|"sharpen"|"gamma"|"hue"|"solarize"} selects
+     that effect on load. "Adjust" (the original sliders) is the default.
+     Effect configs are copied verbatim from the single-effect builders
+     (grayscale-image, sepia-filter, …) — those builders stay untouched, so
+     the configs live here a second time; keep them in sync when editing. */
+  var startFx=p6PresetPick(preset,"effect",["grayscale","sepia","invert","duotone","posterize","threshold","emboss","edge","sketch","halftone","pixelart","colorize","vignette","grain","blur","sharpen","gamma","hue","solarize"])||"adjust";
+  var FX=[
+   {id:"grayscale", name:"Grayscale", controls:function(p,s,d){ fxSlider(p,"Colour remaining",0,100,0,1,"%",s,"keep",d); fxSelect(p,"Luminance mix",[["bt709","Modern (BT.709)"],["bt601","Classic (BT.601)"],["avg","Simple average"],["light","Lightness"]],"mode",s,"mode",d); }, draw:function(c,img,s){ p6Apply(c,img,function(r,g,b){ var y; if(s.mode==="bt601") y=0.299*r+0.587*g+0.114*b; else if(s.mode==="avg") y=(r+g+b)/3; else if(s.mode==="light") y=(Math.max(r,g,b)+Math.min(r,g,b))/2; else y=p6Lum(r,g,b); var k=(s.keep||0)/100; return [y+(r-y)*k, y+(g-y)*k, y+(b-y)*k]; }); }},
+   {id:"sepia", name:"Sepia", controls:function(p,s,d){ fxSlider(p,"Sepia strength",0,100,90,1,"%",s,"amt",d); }, draw:function(c,img,s){ var k=(s.amt==null?90:s.amt)/100; p6Apply(c,img,function(r,g,b){ var sr=Math.min(255, r*0.393+g*0.769+b*0.189), sg=Math.min(255, r*0.349+g*0.686+b*0.168), sb=Math.min(255, r*0.272+g*0.534+b*0.131); return [r+(sr-r)*k, g+(sg-g)*k, b+(sb-b)*k]; }); }},
+   {id:"invert", name:"Invert", controls:function(p,s,d){ fxCheck(p,"Also invert the alpha channel",false,s,"alpha",d); }, draw:function(c,img,s){ p6Apply(c,img,function(r,g,b,a){ return [255-r,255-g,255-b, s.alpha?255-a:a]; }); }},
+   {id:"duotone", name:"Duotone", controls:function(p,s,d){ fxColor(p,"Shadow colour","#1b2a6b",s,"dark",d); fxColor(p,"Highlight colour","#ffd84d",s,"light",d); fxSlider(p,"Contrast",50,180,100,1,"%",s,"con",d); }, draw:function(c,img,s){ var dk=p6Rgb(s.dark||"#1b2a6b"), lt=p6Rgb(s.light||"#ffd84d"), con=(s.con||100)/100; p6Apply(c,img,function(r,g,b){ var t=p6Lum(r,g,b)/255; t=Math.max(0,Math.min(1,(t-0.5)*con+0.5)); return [dk[0]+(lt[0]-dk[0])*t, dk[1]+(lt[1]-dk[1])*t, dk[2]+(lt[2]-dk[2])*t]; }); }},
+   {id:"posterize", name:"Posterize", controls:function(p,s,d){ fxSlider(p,"Levels per channel",2,16,4,1,"",s,"lv",d); }, draw:function(c,img,s){ var lv=s.lv||4; p6Apply(c,img,function(r,g,b){ function q(v){ return Math.round(Math.round(v/255*(lv-1))/(lv-1)*255); } return [q(r),q(g),q(b)]; }); }},
+   {id:"threshold", name:"Threshold", controls:function(p,s,d){ fxSlider(p,"Threshold",0,255,128,1,"",s,"t",d); fxCheck(p,"Invert (white on black)",false,s,"inv",d); }, draw:function(c,img,s){ var t=s.t==null?128:s.t; p6Apply(c,img,function(r,g,b){ var v=p6Lum(r,g,b)>=t?255:0; if(s.inv) v=255-v; return [v,v,v]; }); }},
+   {id:"emboss", name:"Emboss", draw:function(c,img){ p6Conv(c,img,[-2,-1,0,-1,1,1,0,1,2],1,128); }},
+   {id:"edge", name:"Edge Detection", controls:function(p,s,d){ fxSlider(p,"Strength",20,300,120,5,"%",s,"amt",d); fxCheck(p,"White lines on black (uncheck for black on white)",true,s,"onBlack",d); }, draw:function(c,img,s){
+    var src=p6Src(img,2000), W=src.width, H=src.height, sx=src.getContext("2d"), sd=sx.getImageData(0,0,W,H).data;
+    var gray=new Float32Array(W*H); for(var i=0;i<W*H;i++) gray[i]=p6Lum(sd[i*4],sd[i*4+1],sd[i*4+2]);
+    c.width=W; c.height=H; var x=c.getContext("2d"), out=x.createImageData(W,H), od=out.data, k=(s.amt==null?120:s.amt)/100;
+    for(var yy=1;yy<H-1;yy++) for(var xx=1;xx<W-1;xx++){
+      var gx=-gray[(yy-1)*W+xx-1]-2*gray[yy*W+xx-1]-gray[(yy+1)*W+xx-1]+gray[(yy-1)*W+xx+1]+2*gray[yy*W+xx+1]+gray[(yy+1)*W+xx+1];
+      var gy=-gray[(yy-1)*W+xx-1]-2*gray[(yy-1)*W+xx]-gray[(yy-1)*W+xx+1]+gray[(yy+1)*W+xx-1]+2*gray[(yy+1)*W+xx]+gray[(yy+1)*W+xx+1];
+      var v=Math.min(255, Math.sqrt(gx*gx+gy*gy)*k); if(!s.onBlack) v=255-v;
+      var o=(yy*W+xx)*4; od[o]=od[o+1]=od[o+2]=v; od[o+3]=255;
+    }
+    x.putImageData(out,0,0);
+   }},
+   {id:"sketch", name:"Sketch", controls:function(p,s,d){ fxSlider(p,"Line softness (blur)",2,40,12,1,"px",s,"blur",d); }, draw:function(c,img,s){
+    var W=img.naturalWidth, H=img.naturalHeight, sc=Math.min(1, 2200/Math.max(W,H)); W=Math.round(W*sc); H=Math.round(H*sc);
+    var g=p6Canvas(W,H), gx=g.getContext("2d"); gx.filter="grayscale(100%)"; gx.drawImage(img,0,0,W,H); gx.filter="none";
+    var inv=p6Canvas(W,H), ix=inv.getContext("2d"); ix.filter="invert(100%) blur("+(s.blur||12)+"px)"; ix.drawImage(g,0,0); ix.filter="none";
+    var gd=gx.getImageData(0,0,W,H).data, id2=ix.getImageData(0,0,W,H).data;
+    c.width=W; c.height=H; var x=c.getContext("2d"), out=x.createImageData(W,H), od=out.data;
+    for(var i=0;i<gd.length;i+=4){ var base=gd[i], blend=id2[i]; var v=blend>=255?255:Math.min(255, Math.round(base*255/Math.max(1,255-blend))); od[i]=od[i+1]=od[i+2]=v; od[i+3]=255; }
+    x.putImageData(out,0,0);
+   }},
+   {id:"halftone", name:"Halftone", controls:function(p,s,d){ fxSlider(p,"Dot spacing",4,28,10,1,"px",s,"cell",d); fxSelect(p,"Style",[["mono","Black dots on white"],["color","Colour dots on white"],["inv","White dots on black"]],"mono",s,"style",d); }, draw:function(c,img,s){
+    var cell=s.cell||10, src=p6Src(img,1600), W=src.width, H=src.height, sx=src.getContext("2d"), sd=sx.getImageData(0,0,W,H).data;
+    c.width=W; c.height=H; var x=c.getContext("2d"); x.fillStyle=s.style==="inv"?"#000":"#fff"; x.fillRect(0,0,W,H);
+    for(var yy=cell/2; yy<H; yy+=cell) for(var xx=cell/2; xx<W; xx+=cell){
+      var idx=(((yy|0)*W)+(xx|0))*4, r=sd[idx], g=sd[idx+1], b=sd[idx+2], dark=1-p6Lum(r,g,b)/255;
+      var rad=dark*cell*0.62; if(rad<0.3) continue;
+      x.fillStyle=s.style==="color"?p6Hex(r,g,b):(s.style==="inv"?"#fff":"#111");
+      x.beginPath(); x.arc(xx,yy,rad,0,6.2832); x.fill();
+    }
+   }},
+   {id:"pixelart", name:"Pixel Art", controls:function(p,s,d){ fxSlider(p,"Pixel size",4,64,14,1,"px",s,"px",d); fxSelect(p,"Palette limit",[["0","Full colour"],["32","32 colours"],["16","16 colours"],["8","8 colours"],["4","4 colours"]],"16",s,"pal",d); }, draw:function(c,img,s){
+    var px=s.px||14, small=p6Canvas(Math.max(1,Math.round(img.naturalWidth/px)), Math.max(1,Math.round(img.naturalHeight/px)));
+    var sx=small.getContext("2d"); sx.drawImage(img,0,0,small.width,small.height);
+    var lv=parseInt(s.pal||"0",10);
+    if(lv>0){ var id=sx.getImageData(0,0,small.width,small.height), dd=id.data, steps=Math.max(2,Math.round(Math.cbrt(lv))); for(var i=0;i<dd.length;i+=4){ for(var ch=0;ch<3;ch++){ dd[i+ch]=Math.round(Math.round(dd[i+ch]/255*(steps-1))/(steps-1)*255); } } sx.putImageData(id,0,0); }
+    c.width=small.width*px; c.height=small.height*px; var x=c.getContext("2d"); x.imageSmoothingEnabled=false; x.drawImage(small,0,0,c.width,c.height);
+   }},
+   {id:"colorize", name:"Colorize", controls:function(p,s,d){ fxColor(p,"Shadows","#20305e",s,"dark",d); fxColor(p,"Midtones","#c96f2e",s,"mid",d); fxColor(p,"Highlights","#ffe9b0",s,"light",d); }, draw:function(c,img,s){ var dk=p6Rgb(s.dark||"#20305e"), md=p6Rgb(s.mid||"#c96f2e"), lt=p6Rgb(s.light||"#ffe9b0"); p6Apply(c,img,function(r,g,b){ var t=p6Lum(r,g,b)/255, a,b2,k; if(t<0.5){ a=dk; b2=md; k=t*2; } else { a=md; b2=lt; k=(t-0.5)*2; } return [a[0]+(b2[0]-a[0])*k, a[1]+(b2[1]-a[1])*k, a[2]+(b2[2]-a[2])*k]; }); }},
+   {id:"vignette", name:"Vignette", controls:function(p,s,d){ fxSlider(p,"Strength",0,100,55,1,"%",s,"amt",d); fxSlider(p,"Softness (size)",20,100,62,1,"%",s,"size",d); fxSelect(p,"Tone",[["dark","Dark edges"],["light","Light edges (fade)"]],"dark",s,"tone",d); }, draw:function(c,img,s){ var x=p6Pixels(c,img); var W=c.width,H=c.height, rad=Math.sqrt(W*W+H*H)/2, inner=rad*((s.size==null?62:s.size)/100), amt=(s.amt==null?55:s.amt)/100; var gr=x.createRadialGradient(W/2,H/2,inner*0.55, W/2,H/2, rad); var col=s.tone==="light"?"255,250,235":"0,0,0"; gr.addColorStop(0,"rgba("+col+",0)"); gr.addColorStop(1,"rgba("+col+","+amt+")"); x.fillStyle=gr; x.fillRect(0,0,W,H); }},
+   {id:"grain", name:"Film Grain", controls:function(p,s,d){ fxSlider(p,"Grain amount",0,100,38,1,"%",s,"amt",d); fxCheck(p,"Warm fade (lifted blacks, gentle sepia)",true,s,"fade",d); fxCheck(p,"Add vignette",true,s,"vig",d); }, draw:function(c,img,s){ var amt=(s.amt==null?38:s.amt)/100*46; p6Apply(c,img,function(r,g,b){ var n=(Math.random()-0.5)*2*amt; if(s.fade){ r=r*0.94+16; g=g*0.92+12; b=b*0.86+6; } return [r+n,g+n,b+n]; }); if(s.vig){ var x=c.getContext("2d"), W=c.width,H=c.height, rad=Math.sqrt(W*W+H*H)/2; var gr=x.createRadialGradient(W/2,H/2,rad*0.45,W/2,H/2,rad); gr.addColorStop(0,"rgba(0,0,0,0)"); gr.addColorStop(1,"rgba(0,0,0,0.32)"); x.fillStyle=gr; x.fillRect(0,0,W,H); } }},
+   {id:"blur", name:"Blur", controls:function(p,s,d){ fxSlider(p,"Blur radius",0,40,8,1,"px",s,"r",d); }, draw:function(c,img,s){ p6Filter(c,img,"blur("+(s.r||0)+"px)"); }},
+   {id:"sharpen", name:"Sharpen", controls:function(p,s,d){ fxSlider(p,"Amount",0,100,60,1,"%",s,"amt",d); }, draw:function(c,img,s){ var a=(s.amt==null?60:s.amt)/100; p6Conv(c,img,[0,-a,0,-a,1+4*a,-a,0,-a,0],1,0); }},
+   {id:"gamma", name:"Gamma", controls:function(p,s,d){ fxSlider(p,"Gamma",20,300,100,1,"%",s,"g",d); p.appendChild(el("div","hint","100% = no change. Below 100% brightens shadows; above darkens. The readout is gamma ×100.")); }, draw:function(c,img,s){ var gm=(s.g||100)/100, lut=[]; for(var i=0;i<256;i++) lut[i]=Math.round(255*Math.pow(i/255, 1/gm)); p6Apply(c,img,function(r,g,b){ return [lut[r],lut[g],lut[b]]; }); }},
+   {id:"hue", name:"Hue Shift", controls:function(p,s,d){ fxSlider(p,"Hue rotation",0,360,60,1,"°",s,"deg",d); fxSlider(p,"Saturation",0,200,100,1,"%",s,"sat",d); }, draw:function(c,img,s){ p6Filter(c,img,"hue-rotate("+(s.deg||0)+"deg) saturate("+((s.sat==null?100:s.sat)/100)+")"); }},
+   {id:"solarize", name:"Solarize", controls:function(p,s,d){ fxSlider(p,"Threshold",0,255,128,1,"",s,"t",d); }, draw:function(c,img,s){ var t=s.t==null?128:s.t; p6Apply(c,img,function(r,g,b){ function f(v){ return v>t?255-v:v; } return [f(r),f(g),f(b)]; }); }}
+  ];
+  var FX_BY_ID={}; FX.forEach(function(f){ FX_BY_ID[f.id]=f; });
+  var fxState={};
+  fxTool(root,{title:"Effects studio", outName:"effects", controls:function(p,s,d){
+    s.effect=startFx;
+    var adjBox=el("div"), fxBox=el("div");
+    var pick=select([["adjust","Adjust — brightness, contrast & tone"]].concat(FX.map(function(f){ return [f.id, f.name]; })), startFx);
+    p.appendChild(field("Effect", pick));
+    fxSlider(adjBox,"Brightness",40,180,100,1,"%",s,"br",d); fxSlider(adjBox,"Contrast",40,180,100,1,"%",s,"ct",d); fxSlider(adjBox,"Saturation",0,220,100,1,"%",s,"st",d);
+    fxSlider(adjBox,"Temperature (cool ↔ warm)",-60,60,0,1,"",s,"temp",d); fxSlider(adjBox,"Fade (lifted blacks)",0,60,0,1,"%",s,"fade",d);
+    fxSlider(adjBox,"Grain",0,80,0,1,"%",s,"grain",d); fxSlider(adjBox,"Vignette",0,90,0,1,"%",s,"vig",d);
+    p.appendChild(adjBox); p.appendChild(fxBox);
+    function showEffect(id){
+      s.effect=id;
+      adjBox.style.display=id==="adjust"?"":"none";
+      fxBox.style.display=id==="adjust"?"none":"";
+      if(id!=="adjust"){ fxBox.innerHTML=""; var fx=FX_BY_ID[id]; if(fx&&fx.controls) fx.controls(fxBox, fxState, d); }
+      d();
+    }
+    pick.addEventListener("change", function(){ showEffect(pick.value); });
+    showEffect(startFx);
+   }, draw:function(c,img,s){
+    if((s.effect||"adjust")==="adjust"){
+      p6Filter(c,img,"brightness("+((s.br||100)/100)+") contrast("+((s.ct||100)/100)+") saturate("+((s.st||100)/100)+") sepia("+Math.max(0,(s.temp||0))/160+") hue-rotate("+Math.min(0,(s.temp||0))/4+"deg)");
+      var x=c.getContext("2d"), W=c.width, H=c.height;
+      if((s.fade||0)>0){ x.fillStyle="rgba(128,128,128,"+((s.fade)/220)+")"; x.globalCompositeOperation="overlay"; x.fillRect(0,0,W,H); x.globalCompositeOperation="source-over"; x.fillStyle="rgba(0,0,0,"+((s.fade)/300)+")"; x.fillRect(0,0,W,H); }
+      if((s.grain||0)>0){ var id=x.getImageData(0,0,W,H), dd=id.data, amt=s.grain/100*40; for(var i=0;i<dd.length;i+=4){ var n=(Math.random()-0.5)*2*amt; dd[i]+=n; dd[i+1]+=n; dd[i+2]+=n; } x.putImageData(id,0,0); }
+      if((s.vig||0)>0){ var rad=Math.sqrt(W*W+H*H)/2, gr=x.createRadialGradient(W/2,H/2,rad*0.42,W/2,H/2,rad); gr.addColorStop(0,"rgba(0,0,0,0)"); gr.addColorStop(1,"rgba(0,0,0,"+(s.vig/130)+")"); x.fillStyle=gr; x.fillRect(0,0,W,H); }
+      return;
+    }
+    var fx=FX_BY_ID[s.effect]; if(fx) fx.draw(c,img,fxState);
+   }});
+ };
 
 BUILDERS["image-color-blindness"]=function(root){ fxTool(root,{title:"Colour blindness simulation", outName:"colour-blindness-sim", controls:function(p,s,d){ fxSelect(p,"Vision type", Object.keys(P6_CB).map(function(k){ return [k,P6_CB_NAMES[k]]; }), "deuteranopia", s, "type", d); p.appendChild(el("div","hint","Simulations use the standard Machado / Brettel-style transform matrices — a guide for design checks, not a medical model.")); }, draw:function(c,img,s){ p6CbApply(c,img,s.type||"deuteranopia"); }}); };
 
@@ -617,7 +803,41 @@ BUILDERS["batch-convert"]=function(root){ p6Batch(root,{title:"Batch convert", s
 
 BUILDERS["batch-compress"]=function(root){ p6Batch(root,{title:"Batch compress", suffix:"compressed", outName:"batch-compressed", controls:function(p,s){ fxSlider(p,"Quality",5,100,72,1,"%",s,"q",function(){}); fxSelect(p,"Format",[["image/jpeg","JPEG (photos)"],["image/webp","WebP (smallest)"]],"image/jpeg",s,"fmt",function(){}); fxSlider(p,"Max dimension (0 = original)",0,4000,0,50,"px",s,"maxd",function(){}); }, mime:function(s){ return s.fmt||"image/jpeg"; }, draw:function(img,s){ var sc=1, md=s.maxd||0; if(md && Math.max(img.naturalWidth,img.naturalHeight)>md) sc=md/Math.max(img.naturalWidth,img.naturalHeight); var c=p6Canvas(img.naturalWidth*sc,img.naturalHeight*sc), x=c.getContext("2d"); if((s.fmt||"")==="image/jpeg"){ x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); } x.drawImage(img,0,0,c.width,c.height); return c; }}); };
 
-BUILDERS["batch-images"]=function(root){ p6Batch(root,{title:"Batch pipeline — resize + convert + compress", suffix:"web", outName:"batch-images", controls:function(p,s){ fxSlider(p,"Max width (0 = original)",0,4000,1600,50,"px",s,"maxw",function(){}); fxSelect(p,"Format",[["image/webp","WebP"],["image/jpeg","JPEG"],["image/png","PNG"]],"image/webp",s,"fmt",function(){}); fxSlider(p,"Quality",10,100,82,1,"%",s,"q",function(){}); }, mime:function(s){ return s.fmt||"image/webp"; }, draw:function(img,s){ var sc=1; if((s.maxw||0)>0 && img.naturalWidth>s.maxw) sc=s.maxw/img.naturalWidth; var c=p6Canvas(img.naturalWidth*sc,img.naturalHeight*sc), x=c.getContext("2d"); if((s.fmt||"")==="image/jpeg"){ x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); } x.drawImage(img,0,0,c.width,c.height); return c; }}); };
+BUILDERS["batch-images"]=function(root, preset){
+  /* Preset {mode:"resize"|"convert"|"compress"} preselects the step
+     (batch-resize / batch-convert / batch-compress aliases). Default step is
+     "compress" — the pipeline's original behaviour (max width + quality). */
+  var step0=p6PresetPick(preset,"mode",["resize","convert","compress"])||"compress";
+  p6Batch(root,{title:"Batch pipeline — resize + convert + compress", suffix:"web", outName:"batch-images", controls:function(p,s){
+    var stepSel=fxSelect(p,"Step",[["resize","Resize"],["convert","Convert format"],["compress","Compress (resize + quality)"]],step0,s,"step",function(){});
+    var resizeBox=el("div"); p.appendChild(resizeBox);
+    fxSelect(resizeBox,"Resize mode",[["width","To width (px)"],["height","To height (px)"],["pct","To percentage"]],"width",s,"rmode",function(){});
+    fxSlider(resizeBox,"Target width / %",10,4000,800,10,"",s,"rval",function(){});
+    var compBox=el("div"); p.appendChild(compBox);
+    fxSlider(compBox,"Max width (0 = original)",0,4000,1600,50,"px",s,"maxw",function(){});
+    fxSelect(p,"Format",[["image/webp","WebP"],["image/jpeg","JPEG"],["image/png","PNG"]],"image/webp",s,"fmt",function(){});
+    fxSlider(p,"Quality",10,100,82,1,"%",s,"q",function(){});
+    function showStep(){
+      resizeBox.style.display=s.step==="resize"?"":"none";
+      compBox.style.display=s.step==="compress"?"":"none";
+    }
+    stepSel.addEventListener("change", showStep);
+    showStep();
+  }, mime:function(s){ return s.fmt||"image/webp"; }, draw:function(img,s){
+    var W=img.naturalWidth, H=img.naturalHeight;
+    if(s.step==="resize"){
+      if(s.rmode==="height"){ H=s.rval||800; W=Math.round(img.naturalWidth*H/img.naturalHeight); }
+      else if(s.rmode==="pct"){ W=Math.round(img.naturalWidth*(s.rval||100)/100); H=Math.round(img.naturalHeight*(s.rval||100)/100); }
+      else { W=s.rval||800; H=Math.round(img.naturalHeight*W/img.naturalWidth); }
+    } else if(s.step==="compress"){
+      var sc=1; if((s.maxw||0)>0 && img.naturalWidth>s.maxw) sc=s.maxw/img.naturalWidth;
+      W=Math.round(img.naturalWidth*sc); H=Math.round(img.naturalHeight*sc);
+    }
+    var c=p6Canvas(W,H), x=c.getContext("2d");
+    if((s.fmt||"")==="image/jpeg"){ x.fillStyle="#fff"; x.fillRect(0,0,W,H); }
+    x.drawImage(img,0,0,W,H); return c;
+  }});
+};
 
 BUILDERS["batch-rotate"]=function(root){ p6Batch(root,{title:"Batch rotate / flip", suffix:"rotated", outName:"batch-rotated", controls:function(p,s){ fxSelect(p,"Apply to every image",[["90","Rotate 90° clockwise"],["180","Rotate 180°"],["270","Rotate 90° counter-clockwise"],["fh","Flip horizontal"],["fv","Flip vertical"]],"90",s,"op",function(){}); fxSelect(p,"Format",[["image/png","PNG"],["image/jpeg","JPEG"],["image/webp","WebP"]],"image/png",s,"fmt",function(){}); }, mime:function(s){ return s.fmt||"image/png"; }, draw:function(img,s){ var W=img.naturalWidth,H=img.naturalHeight, swap=s.op==="90"||s.op==="270"; var c=p6Canvas(swap?H:W, swap?W:H), x=c.getContext("2d"); if((s.fmt||"")==="image/jpeg"){ x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); } x.translate(c.width/2,c.height/2); if(s.op==="90") x.rotate(Math.PI/2); else if(s.op==="180") x.rotate(Math.PI); else if(s.op==="270") x.rotate(-Math.PI/2); else if(s.op==="fh") x.scale(-1,1); else if(s.op==="fv") x.scale(1,-1); x.drawImage(img,-W/2,-H/2); return c; }}); };
 
@@ -637,7 +857,10 @@ BUILDERS["image-optimizer"]=function(root){ fxTool(root,{title:"Optimizer", outN
   if(st){ var mime=s.__fmt||"image/webp"; c.toBlob(function(b){ if(!b) return; st.hidden=false; st.innerHTML='<div class="k"><b>'+c.width+" × "+c.height+'</b><span>Optimised dimensions</span></div><div class="k"><b>'+fmtBytes(b.size)+'</b><span>Optimised size ('+mime.split("/")[1].toUpperCase()+')</span></div>'; }, mime, (s.q||82)/100); }
  }, quality:function(state){ return state.q? state.q/100 : 0.92; } }); };
 
-BUILDERS["image-combine"]=function(root){ p6Multi(root,{title:"Combine images", outName:"combined", controls:function(p,s,d){ fxSelect(p,"Layout",[["h","Side by side"],["v","Stacked vertically"]],"h",s,"layout",d); fxSlider(p,"Gap",0,120,16,2,"px",s,"gap",d); fxColor(p,"Background","#ffffff",s,"bg",d); fxSelect(p,"Match sizes by",[["height","Same height (side by side) / same width (stacked)"],["none","Original sizes"]],"height",s,"match",d); }, draw:function(c,imgs,s){
+BUILDERS["image-combine"]=function(root, preset){
+  /* Preset {layout:"vertical"|"horizontal"} (screenshot-stitch aliases). */
+  var layout=p6PresetPick(preset,"layout",["vertical","horizontal"]);
+  p6Multi(root,{title:"Combine images", outName:"combined", controls:function(p,s,d){ fxSelect(p,"Layout",[["h","Side by side"],["v","Stacked vertically"]], layout==="vertical"?"v":layout==="horizontal"?"h":"h",s,"layout",d); fxSlider(p,"Gap",0,120,16,2,"px",s,"gap",d); fxColor(p,"Background","#ffffff",s,"bg",d); fxSelect(p,"Match sizes by",[["height","Same height (side by side) / same width (stacked)"],["none","Original sizes"]],"height",s,"match",d); }, draw:function(c,imgs,s){
   var gap=s.gap==null?16:s.gap, horiz=s.layout!=="v", n=imgs.length, dims=imgs.map(function(im){ return {w:im.naturalWidth,h:im.naturalHeight}; });
   if(s.match!=="none"){ if(horiz){ var H=Math.min.apply(null, dims.map(function(d){return d.h;})); dims=dims.map(function(d){ return {w:Math.round(d.w*H/d.h), h:H}; }); } else { var W=Math.min.apply(null, dims.map(function(d){return d.w;})); dims=dims.map(function(d){ return {w:W, h:Math.round(d.h*W/d.w)}; }); } }
   var TW=horiz? dims.reduce(function(a,d){return a+d.w;},0)+gap*(n-1) : Math.max.apply(null,dims.map(function(d){return d.w;}));
@@ -705,14 +928,38 @@ BUILDERS["image-watermark"]=function(root){ fxTool(root,{title:"Watermark", outN
   x.globalAlpha=1;
  }}); };
 
-BUILDERS["add-text-to-image"]=function(root){ fxTool(root,{title:"Add text", outName:"text-on-image", controls:function(p,s,d){
-  fxText(p,"Your text","Hello!",s,"text",d); fxSlider(p,"Font size",12,300,72,2,"px",s,"size",d);
-  fxColor(p,"Text colour","#ffffff",s,"col",d); fxColor(p,"Outline colour","#1b1712",s,"stroke",d);
-  fxSlider(p,"Outline width",0,20,4,1,"px",s,"sw",d); fxSlider(p,"Opacity",10,100,100,1,"%",s,"op",d);
-  fxSelect(p,"Position",[["center","Centre"],["top","Top centre"],["bottom","Bottom centre"],["tl","Top left"],["br","Bottom right"]],"center",s,"pos",d);
-  fxSelect(p,"Font",[["Sora, sans-serif","Sora (bold sans)"],["Georgia, serif","Georgia (serif)"],["'IBM Plex Mono', monospace","Mono"],["cursive","Cursive"]],"Sora, sans-serif",s,"font",d);
+BUILDERS["add-text-to-image"]=function(root, preset){
+  /* Preset {preset:"meme"} (meme-generator alias) switches to the Meme style:
+     top + bottom Impact-style text with a black outline. */
+  var meme0=p6PresetPick(preset,"preset",["meme"])==="meme";
+  fxTool(root,{title:"Add text", outName:"text-on-image", controls:function(p,s,d){
+  var styleSel=fxSelect(p,"Text style",[["single","Single caption"],["meme","Meme — top + bottom Impact text"]], meme0?"meme":"single", s,"style",d);
+  fxSlider(p,"Font size",12,300,72,2,"px",s,"size",d);
+  var memeBox=el("div"); p.appendChild(memeBox);
+  fxText(memeBox,"Top text","WHEN THE TOOL",s,"top",d); fxText(memeBox,"Bottom text","JUST WORKS",s,"bottom",d);
+  var singleBox=el("div"); p.appendChild(singleBox);
+  fxText(singleBox,"Your text","Hello!",s,"text",d);
+  fxColor(singleBox,"Text colour","#ffffff",s,"col",d); fxColor(singleBox,"Outline colour","#1b1712",s,"stroke",d);
+  fxSlider(singleBox,"Outline width",0,20,4,1,"px",s,"sw",d); fxSlider(singleBox,"Opacity",10,100,100,1,"%",s,"op",d);
+  fxSelect(singleBox,"Position",[["center","Centre"],["top","Top centre"],["bottom","Bottom centre"],["tl","Top left"],["br","Bottom right"]],"center",s,"pos",d);
+  fxSelect(singleBox,"Font",[["Sora, sans-serif","Sora (bold sans)"],["Georgia, serif","Georgia (serif)"],["'IBM Plex Mono', monospace","Mono"],["cursive","Cursive"]],"Sora, sans-serif",s,"font",d);
+  function showStyle(){
+    var isMeme=s.style==="meme";
+    memeBox.style.display=isMeme?"":"none";
+    singleBox.style.display=isMeme?"none":"";
+  }
+  styleSel.addEventListener("change", showStyle);
+  showStyle();
  }, draw:function(c,img,s){
-  var x=p6Pixels(c,img); var size=s.size||72, txt=s.text||"";
+  var x=p6Pixels(c,img);
+  if(s.style==="meme"){
+    var msize=s.size||Math.max(28, c.width/11);
+    x.font="900 "+msize+"px Impact, 'Arial Black', sans-serif"; x.textAlign="center"; x.lineJoin="round";
+    function line(txt, yy){ if(!txt) return; var t=String(txt).toUpperCase(); x.lineWidth=msize/7; x.strokeStyle="#000"; x.strokeText(t, c.width/2, yy); x.fillStyle="#fff"; x.fillText(t, c.width/2, yy); }
+    line(s.top, msize*1.08); line(s.bottom, c.height-msize*0.28);
+    return;
+  }
+  var size=s.size||72, txt=s.text||"";
   x.font="700 "+size+"px "+(s.font||"Sora, sans-serif"); x.globalAlpha=(s.op==null?100:s.op)/100;
   var w=x.measureText(txt).width, pad=size*0.45, xx, yy;
   if(s.pos==="top"){ xx=(c.width-w)/2; yy=pad+size*0.8; } else if(s.pos==="bottom"){ xx=(c.width-w)/2; yy=c.height-pad; }
@@ -857,11 +1104,98 @@ BUILDERS["laptop-mockup"]=function(root){ p6FrameTool(root,{title:"Laptop mockup
   x.fillStyle="rgba(0,0,0,.18)"; var nw=bw*0.24; x.beginPath(); if(x.roundRect) x.roundRect(bx+(bw-nw)/2, by, nw, baseH*0.32, 4); else x.rect(bx+(bw-nw)/2, by, nw, baseH*0.32); x.fill();
  }}); };
 
-BUILDERS["image-metadata"]=function(root){
+BUILDERS["screenshot-mockup"]=function(root, preset){
+  /* Preset {frame:"browser"|"macos"|"windows"|"phone"|"laptop"} selects the
+     frame (browser-mockup / macos-window-frame / windows-window-frame /
+     phone-mockup / laptop-mockup aliases). Frame drawing is copied verbatim
+     from those builders — they stay untouched. */
+  var frame0=p6PresetPick(preset,"frame",["browser","macos","windows","phone","laptop"])||"browser";
+  p6FrameTool(root,{title:"Screenshot mockup", outName:"screenshot-mockup", controls:function(p,s,d){
+    var frameSel=fxSelect(p,"Frame",[["browser","Browser"],["macos","macOS window"],["windows","Windows window"],["phone","Phone"],["laptop","Laptop"]], frame0, s,"frame",d);
+    var browserBox=el("div"), macBox=el("div"), winBox=el("div"), phoneBox=el("div"), laptopBox=el("div");
+    fxText(browserBox,"Address bar URL","yourapp.com",s,"url",d); fxSelect(browserBox,"Theme",[["light","Light"],["dark","Dark"]],"light",s,"theme",d);
+    fxText(macBox,"Window title","Untitled — App",s,"ttlMac",d);
+    fxText(winBox,"Window title","App — Document",s,"ttlWin",d);
+    fxColor(phoneBox,"Backdrop","#f6f2e9",s,"bgPhone",d); fxSelect(phoneBox,"Frame colour",[["#17150f","Black"],["#e8e4da","Silver"],["#3a4a6b","Midnight blue"]],"#17150f",s,"frameCol",d);
+    fxColor(laptopBox,"Backdrop","#efe9db",s,"bgLaptop",d);
+    p.appendChild(browserBox); p.appendChild(macBox); p.appendChild(winBox); p.appendChild(phoneBox); p.appendChild(laptopBox);
+    function showFrame(){
+      browserBox.style.display=s.frame==="browser"?"":"none";
+      macBox.style.display=s.frame==="macos"?"":"none";
+      winBox.style.display=s.frame==="windows"?"":"none";
+      phoneBox.style.display=s.frame==="phone"?"":"none";
+      laptopBox.style.display=s.frame==="laptop"?"":"none";
+    }
+    frameSel.addEventListener("change", function(){ showFrame(); d(); });
+    showFrame();
+  }, draw:function(c,img,s){
+    if(s.frame==="macos"){
+      var bar=Math.max(36, Math.round(img.naturalWidth*0.05)), W=img.naturalWidth, H=img.naturalHeight+bar, rad=Math.round(bar*0.3);
+      c.width=W; c.height=H; var x=c.getContext("2d");
+      x.fillStyle="#ececec"; x.beginPath(); if(x.roundRect) x.roundRect(0,0,W,H,rad); else x.rect(0,0,W,H); x.fill();
+      ["#ff5f57","#febc2e","#28c840"].forEach(function(col,i){ x.fillStyle=col; x.beginPath(); x.arc(bar*0.5+i*bar*0.55, bar/2, bar*0.17, 0, 6.2832); x.fill(); x.strokeStyle="rgba(0,0,0,.12)"; x.lineWidth=1; x.stroke(); });
+      x.fillStyle="#4a4a4a"; x.font="500 "+Math.round(bar*0.36)+"px ui-sans-system, sans-serif"; x.textAlign="center"; x.fillText(s.ttlMac||"", W/2, bar*0.64);
+      x.drawImage(img,0,bar);
+    } else if(s.frame==="windows"){
+      var bar2=Math.max(34, Math.round(img.naturalWidth*0.048)), W2=img.naturalWidth, H2=img.naturalHeight+bar2;
+      c.width=W2; c.height=H2; var x2=c.getContext("2d");
+      x2.fillStyle="#f3f3f3"; x2.fillRect(0,0,W2,bar2); x2.drawImage(img,0,bar2);
+      x2.strokeStyle="#d8d8d8"; x2.strokeRect(0.5,0.5,W2-1,H2-1);
+      x2.fillStyle="#1b1b1b"; x2.font="400 "+Math.round(bar2*0.36)+"px 'Segoe UI', ui-sans-system, sans-serif"; x2.fillText(s.ttlWin||"", bar2*0.4, bar2*0.64);
+      x2.strokeStyle="#1b1b1b"; x2.lineWidth=Math.max(1.4, bar2*0.045); var bw=bar2*1.15, y=bar2/2;
+      function glyph(cx, kind){ x2.beginPath(); if(kind==="min"){ x2.moveTo(cx-6,y+4); x2.lineTo(cx+6,y+4); } else if(kind==="max"){ x2.rect(cx-6,y-6,12,12); } else { x2.moveTo(cx-6,y-6); x2.lineTo(cx+6,y+6); x2.moveTo(cx+6,y-6); x2.lineTo(cx-6,y+6); } x2.stroke(); }
+      glyph(W2-bw*2.5, "min"); glyph(W2-bw*1.5, "max");
+      x2.fillStyle="#e81123"; x2.fillRect(W2-bw, 0, bw, bar2); x2.strokeStyle="#fff"; glyph(W2-bw/2, "close");
+    } else if(s.frame==="phone"){
+      var pad=Math.round(img.naturalHeight*0.06), bezel=Math.round(img.naturalWidth*0.045);
+      var W3=img.naturalWidth+ (pad+bezel)*2, H3=img.naturalHeight+(pad+bezel)*2;
+      c.width=W3; c.height=H3; var x3=c.getContext("2d");
+      x3.fillStyle=s.bgPhone||"#f6f2e9"; x3.fillRect(0,0,W3,H3);
+      var fx=pad, fy=pad, fw=W3-pad*2, fh=H3-pad*2, rad3=Math.round(fw*0.11);
+      x3.fillStyle=s.frameCol||"#17150f"; x3.beginPath(); if(x3.roundRect) x3.roundRect(fx,fy,fw,fh,rad3); else x3.rect(fx,fy,fw,fh); x3.fill();
+      var ix=fx+bezel, iy=fy+bezel, iw=fw-bezel*2, ih=fh-bezel*2, irad=Math.round(iw*0.09);
+      x3.save(); x3.beginPath(); if(x3.roundRect) x3.roundRect(ix,iy,iw,ih,irad); else x3.rect(ix,iy,iw,ih); x3.clip();
+      var sc=Math.max(iw/img.naturalWidth, ih/img.naturalHeight), dw=img.naturalWidth*sc, dh=img.naturalHeight*sc;
+      x3.drawImage(img, ix+(iw-dw)/2, iy+(ih-dh)/2, dw, dh); x3.restore();
+      var nw3=iw*0.42, nh=Math.round(ih*0.028);
+      x3.fillStyle=s.frameCol||"#17150f"; x3.beginPath(); if(x3.roundRect) x3.roundRect(ix+(iw-nw3)/2, iy+ih*0.012, nw3, nh, nh/2); else x3.rect(ix+(iw-nw3)/2, iy+ih*0.012, nw3, nh); x3.fill();
+    } else if(s.frame==="laptop"){
+      var bezel2=Math.round(img.naturalWidth*0.028), padX=Math.round(img.naturalWidth*0.1), topPad=Math.round(img.naturalHeight*0.1);
+      var sw=img.naturalWidth+bezel2*2, sh=img.naturalHeight+bezel2*2, baseH=Math.round(sh*0.075);
+      c.width=sw+padX*2; c.height=topPad+sh+baseH+Math.round(baseH*0.5);
+      var x4=c.getContext("2d"); x4.fillStyle=s.bgLaptop||"#efe9db"; x4.fillRect(0,0,c.width,c.height);
+      var fx2=padX, fy2=topPad;
+      x4.fillStyle="#17150f"; x4.beginPath(); if(x4.roundRect) x4.roundRect(fx2,fy2,sw,sh,Math.round(sw*0.02)); else x4.rect(fx2,fy2,sw,sh); x4.fill();
+      x4.drawImage(img, fx2+bezel2, fy2+bezel2);
+      var bx=fx2-sw*0.06, bw2=sw*1.12, by=fy2+sh;
+      var grd=x4.createLinearGradient(0,by,0,by+baseH); grd.addColorStop(0,"#c9c4bb"); grd.addColorStop(1,"#9d978c");
+      x4.fillStyle=grd; x4.beginPath();
+      x4.moveTo(bx,by); x4.lineTo(bx+bw2,by); x4.lineTo(bx+bw2*0.985,by+baseH); x4.lineTo(bx+bw2*0.015,by+baseH); x4.closePath(); x4.fill();
+      x4.fillStyle="rgba(0,0,0,.18)"; var nw4=bw2*0.24; x4.beginPath(); if(x4.roundRect) x4.roundRect(bx+(bw2-nw4)/2, by, nw4, baseH*0.32, 4); else x4.rect(bx+(bw2-nw4)/2, by, nw4, baseH*0.32); x4.fill();
+    } else {
+      var bar3=Math.max(38, Math.round(img.naturalWidth*0.055)), W4=img.naturalWidth, H4=img.naturalHeight+bar3, rad4=Math.round(bar3*0.28);
+      c.width=W4; c.height=H4; var x5=c.getContext("2d");
+      x5.fillStyle=s.theme==="dark"?"#26221c":"#e9e4d8"; x5.beginPath(); if(x5.roundRect) x5.roundRect(0,0,W4,H4,rad4); else x5.rect(0,0,W4,H4); x5.fill();
+      ["#ff5f57","#febc2e","#28c840"].forEach(function(col,i){ x5.fillStyle=col; x5.beginPath(); x5.arc(bar3*0.45+i*bar3*0.52, bar3/2, bar3*0.16, 0, 6.2832); x5.fill(); });
+      var pillX=bar3*2.2, pillW=W4-pillX-bar3*0.4;
+      x5.fillStyle=s.theme==="dark"?"#171410":"#fffdf8"; x5.beginPath(); if(x5.roundRect) x5.roundRect(pillX, bar3*0.18, pillW, bar3*0.64, bar3*0.3); else x5.rect(pillX, bar3*0.18, pillW, bar3*0.64); x5.fill();
+      x5.fillStyle=s.theme==="dark"?"#c9c0ab":"#57503f"; x5.font="500 "+Math.round(bar3*0.34)+"px ui-sans-system, sans-serif"; x5.textAlign="center"; x5.fillText(s.url||"yourapp.com", pillX+pillW/2, bar3*0.63);
+      x5.drawImage(img,0,bar3);
+    }
+  }});
+};
+
+BUILDERS["image-metadata"]=function(root, preset){
+  /* Preset {section:"print"|"exif"} scrolls to and highlights that section
+     once a file has been read (the sections only exist after a file loads). */
+  var section=p6PresetPick(preset,"section",["print","exif"]);
   var p=panel("Image metadata");
   var fi=fileInput("image/*"); p.appendChild(field("Choose an image", fi));
   var prev=el("img","preview"); prev.style.display="none"; prev.alt="Selected image preview"; p.appendChild(prev);
   var kv=el("div","kv"); kv.hidden=true; p.appendChild(kv);
+  var printHead=el("h3","","Print sizes"); printHead.hidden=true; p.appendChild(printHead);
+  var printKv=el("div","kv"); printKv.hidden=true; p.appendChild(printKv);
+  var exifHead=el("h3","","EXIF & embedded data"); exifHead.hidden=true; p.appendChild(exifHead);
   var out=outBox(); out.hidden=true; p.appendChild(out);
   var m=msgBox(); p.appendChild(m); root.appendChild(p);
   async function handle(file){
@@ -871,6 +1205,10 @@ BUILDERS["image-metadata"]=function(root){
       var buf=await file.arrayBuffer();
       kv.hidden=false;
       kv.innerHTML=kvStats([[img.naturalWidth+" × "+img.naturalHeight,"Dimensions"],[fmtBytes(file.size),"File size"],[file.type||"unknown","Browser-reported type"],[(Math.round(img.naturalWidth*img.naturalHeight/100000)/10)+" MP","Megapixels"]]);
+      function printAt(dpi){ return (Math.round(img.naturalWidth/dpi*100)/100)+" × "+(Math.round(img.naturalHeight/dpi*100)/100)+" in · "+(Math.round(img.naturalWidth/dpi*2.54*10)/10)+" × "+(Math.round(img.naturalHeight/dpi*2.54*10)/10)+" cm"; }
+      printHead.hidden=false; printKv.hidden=false;
+      printKv.innerHTML=kvStats([[printAt(300),"Print size @ 300 DPI"],[printAt(150),"Print size @ 150 DPI"]]);
+      exifHead.hidden=false;
       var lines=[];
       var ex=p6Exif(buf);
       if(ex){
@@ -889,13 +1227,100 @@ BUILDERS["image-metadata"]=function(root){
       if(/gif/i.test(file.type)){ var dv=new DataView(buf); lines.push("", "GIF logical screen: "+dv.getUint16(6,true)+" × "+dv.getUint16(8,true)); }
       out.hidden=false; out.textContent=lines.length? lines.join("\n") : "No embedded metadata blocks found. Basic facts are above.";
       msg(m,"ok","Read locally — nothing was uploaded.");
+      if(section==="print") p6Flash(printHead);
+      else if(section==="exif") p6Flash(exifHead);
     }catch(e){ msg(m,"err",e.message); }
   }
   fi.addEventListener("change", function(){ if(fi.files[0]) handle(fi.files[0]); });
   window.__acceptDropped=function(f){ handle(f); };
 };
 
-BUILDERS["remove-metadata"]=function(root){ fxTool(root,{title:"Remove metadata", outName:"no-metadata", format:"image/jpeg", note:"Re-encoding through canvas drops EXIF, GPS, XMP and every other embedded block — only pixels survive. The preview above is exactly what gets saved.", draw:function(c,img){ p6Pixels(c,img); }}); };
+BUILDERS["remove-metadata"]=function(root, preset){
+  /* Preset {mode:"byte"} (exif-remover alias) selects byte-level cleaning.
+     Re-encode mode redraws through canvas (drops every embedded block, may
+     change pixels/quality); byte mode strips the metadata segments from the
+     file itself and leaves every pixel byte-for-byte identical. */
+  var mode0=p6PresetPick(preset,"mode",["byte","reencode"])||"reencode";
+  var shell=imageToolShell(root,{label:"Choose an image to strip metadata from", onImage:function(){ renderPreview(); }});
+  var p=panel("Remove metadata");
+  var modeSel=select([["reencode","Re-encode — redraw through canvas, drops every embedded block"],["byte","Byte-level — strip JPEG / PNG metadata segments, pixels untouched"]], mode0);
+  p.appendChild(field("Cleaning mode", modeSel));
+  var reNote=el("div","hint","Re-encoding through canvas drops EXIF, GPS, XMP and every other embedded block — only pixels survive. The preview above is exactly what gets saved.");
+  var byteNote=el("div","hint","Byte-level cleaning removes the EXIF / XMP / comment segments from the file itself and leaves every pixel byte-for-byte identical. Works on JPEG and PNG — other formats fall back to re-encoding.");
+  p.appendChild(reNote); p.appendChild(byteNote);
+  var stats=el("div","kv"); stats.hidden=true; p.appendChild(stats);
+  var m=msgBox(); p.appendChild(m);
+  var row=btnRow();
+  var dlRe=btn("Download metadata-free image", true, function(){
+    if(!shell.state.img){ msg(m,"err","Choose an image first."); return; }
+    renderPreview();
+    var mime=shell.state.file && /png/i.test(shell.state.file.type)?"image/png":"image/jpeg";
+    shell.canvas.toBlob(function(blob){ if(!blob){ msg(m,"err","Couldn't re-encode that image."); return; } download(blob, "no-metadata."+(mime==="image/png"?"png":"jpg")); msg(m,"ok","Downloaded — re-encoded with no metadata ("+fmtBytes(blob.size)+")."); }, mime, 0.92);
+  });
+  var dlByte=btn("Download byte-cleaned file", true, function(){
+    if(!shell.state.file){ msg(m,"err","Choose an image first."); return; }
+    cleanBytes(shell.state.file).then(function(res){
+      if(res.fallback){ msg(m,"info",res.fallback); return; }
+      download(res.blob, shell.state.file.name.replace(/\.[^.]+$/,"")+"-clean"+res.ext);
+      stats.hidden=false;
+      stats.innerHTML=kvStats([[fmtBytes(shell.state.file.size),"Before"],[fmtBytes(res.blob.size),"After"],[fmtBytes(shell.state.file.size-res.blob.size),"Metadata removed"]]);
+      msg(m,"ok","Byte-cleaned — pixels untouched, "+fmtBytes(shell.state.file.size-res.blob.size)+" of metadata removed.");
+    }).catch(function(e){ msg(m,"err","Byte cleaning failed: "+e.message); });
+  });
+  row.appendChild(dlRe); row.appendChild(dlByte); p.appendChild(row); p.appendChild(m); root.appendChild(p);
+  function showMode(){
+    var byte=modeSel.value==="byte";
+    reNote.style.display=byte?"none":""; byteNote.style.display=byte?"":"none";
+    dlRe.style.display=byte?"none":""; dlByte.style.display=byte?"":"none";
+    stats.hidden=true;
+  }
+  modeSel.addEventListener("change", showMode); showMode();
+  function renderPreview(){ var img=shell.state.img; if(!img) return; p6Pixels(shell.canvas, img); }
+  /* JPEG: walk the marker segments, dropping APPn (except APP0/JFIF and
+     APP14/Adobe) and COM blocks; the scan data after SOS is copied verbatim,
+     so pixels are untouched. Returns null if the structure is unexpected. */
+  function stripJpeg(u8){
+    if(u8.length<4 || u8[0]!==0xFF || u8[1]!==0xD8) return null;
+    var out=[0xFF,0xD8], i=2;
+    while(i+4<=u8.length){
+      if(u8[i]!==0xFF) return null;
+      var marker=u8[i+1];
+      if(marker===0xD9){ out.push(0xFF,0xD9); i+=2; break; }
+      if(marker===0xDA){ for(;i<u8.length;i++) out.push(u8[i]); break; }
+      if(marker===0x01 || (marker>=0xD0 && marker<=0xD7)){ out.push(0xFF,marker); i+=2; continue; }
+      var len=(u8[i+2]<<8)|u8[i+3];
+      if(len<2 || i+2+len>u8.length) return null;
+      var isMeta=(marker>=0xE0 && marker<=0xEF && marker!==0xE0 && marker!==0xEE) || marker===0xFE;
+      if(!isMeta){ for(var j=0;j<2+len;j++) out.push(u8[i+j]); }
+      i+=2+len;
+    }
+    return new Uint8Array(out);
+  }
+  /* PNG: drop the metadata ancillary chunks (tEXt / iTXt / zTXt / eXIf /
+     tIME); critical chunks and image data pass through untouched. */
+  function stripPng(u8){
+    var SIG=[0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A], s;
+    if(u8.length<8) return null;
+    for(s=0;s<8;s++) if(u8[s]!==SIG[s]) return null;
+    var out=Array.prototype.slice.call(u8,0,8), pos=8, STRIP={tEXt:1,iTXt:1,zTXt:1,eXIf:1,tIME:1};
+    while(pos+12<=u8.length){
+      var len=(u8[pos]<<24)|(u8[pos+1]<<16)|(u8[pos+2]<<8)|u8[pos+3];
+      var type=String.fromCharCode(u8[pos+4],u8[pos+5],u8[pos+6],u8[pos+7]);
+      if(len<0 || pos+12+len>u8.length) return null;
+      if(!STRIP[type]){ for(var k=0;k<12+len;k++) out.push(u8[pos+k]); }
+      pos+=12+len;
+      if(type==="IEND") break;
+    }
+    return new Uint8Array(out);
+  }
+  async function cleanBytes(file){
+    var buf=await file.arrayBuffer(), u8=new Uint8Array(buf), cleaned=stripJpeg(u8);
+    if(cleaned) return {blob:new Blob([cleaned],{type:"image/jpeg"}), ext:".jpg"};
+    cleaned=stripPng(u8);
+    if(cleaned) return {blob:new Blob([cleaned],{type:"image/png"}), ext:".png"};
+    return {fallback:"Byte-level cleaning supports JPEG and PNG — this file ("+(file.type||"unknown type")+") can't be cleaned without re-encoding, so use Re-encode mode instead."};
+  }
+};
 
 BUILDERS["image-dimensions"]=function(root){
   var kvEl;
@@ -1018,8 +1443,15 @@ BUILDERS["remove-white-background"]=function(root){ fxTool(root,{title:"Remove w
   });
  }}); };
 
-BUILDERS["green-screen-remover"]=function(root){ fxTool(root,{title:"Chroma key remover", outName:"keyed", controls:function(p,s,d){
-  fxColor(p,"Key colour (click the image's background colour)","#00b140",s,"key",d);
+BUILDERS["green-screen-remover"]=function(root, preset){
+  /* Preset {color:"white"} (remove-white-background alias) preselects white
+     as the key colour; a "#rrggbb" value is accepted too. */
+  var keyCol="#00b140";
+  var pc=p6Preset(preset);
+  if(pc && pc.color==="white") keyCol="#ffffff";
+  else if(pc && typeof pc.color==="string" && /^#[0-9a-fA-F]{6}$/.test(pc.color)) keyCol=pc.color;
+  fxTool(root,{title:"Chroma key remover", outName:"keyed", controls:function(p,s,d){
+  fxColor(p,"Key colour (click the image's background colour)",keyCol,s,"key",d);
   fxSlider(p,"Similarity",5,120,42,1,"",s,"sim",d); fxSlider(p,"Smoothness (edge softness)",0,80,18,1,"",s,"smooth",d);
   fxCheck(p,"De-spill (tame colour fringe on edges)",true,s,"spill",d);
  }, draw:function(c,img,s){
@@ -1108,10 +1540,14 @@ BUILDERS["images-to-pdf"]=function(root){
   p.appendChild(row); root.appendChild(p);
 };
 
-BUILDERS["pdf-to-images"]=function(root){
+BUILDERS["pdf-to-images"]=function(root, preset){
+  /* Presets {format:"jpg"|"png"|"webp"} (pdf-to-jpg / pdf-to-png /
+     pdf-to-webp aliases) select the output format. */
+  var fmt0=p6PresetPick(preset,"format",["jpg","png","webp"]);
+  var fmtMime={jpg:"image/jpeg", png:"image/png", webp:"image/webp"};
   var p=panel("PDF to images");
   var fi=fileInput("application/pdf,.pdf"); p.appendChild(field("Choose a PDF", fi));
-  var fmtSel=select([["image/png","PNG (lossless)"],["image/jpeg","JPEG (smaller)"]],"image/png"); p.appendChild(field("Image format", fmtSel));
+  var fmtSel=select([["image/png","PNG (lossless)"],["image/jpeg","JPEG (smaller)"],["image/webp","WebP (smallest)"]], fmt0?fmtMime[fmt0]:"image/png"); p.appendChild(field("Image format", fmtSel));
   var scaleSel=select([["2","2× — print-ready"],["1.5","1.5×"],["1","1× — screen"]],"2"); p.appendChild(field("Render scale", scaleSel));
   var m=msgBox(); p.appendChild(m);
   var thumbs=el("div"); thumbs.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px"; p.appendChild(thumbs);
@@ -1127,7 +1563,7 @@ BUILDERS["pdf-to-images"]=function(root){
       try{
         var buf=await file.arrayBuffer();
         var pdf=await pdfjs.getDocument({data:buf}).promise;
-        thumbs.innerHTML=""; var mime=fmtSel.value, ext=mime==="image/png"?"png":"jpg", scale=parseFloat(scaleSel.value);
+        thumbs.innerHTML=""; var mime=fmtSel.value, ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg", scale=parseFloat(scaleSel.value);
         if(pdf.numPages===1){
           var page=await pdf.getPage(1), vp=page.getViewport({scale:scale});
           var cv=p6Canvas(vp.width, vp.height); await page.render({canvasContext:cv.getContext("2d"), viewport:vp}).promise;
@@ -1279,24 +1715,59 @@ BUILDERS["mesh-gradient-generator"]=function(root){
   }});
 };
 
-BUILDERS["pattern-generator"]=function(root){
+BUILDERS["pattern-generator"]=function(root, preset){
+  /* Preset {output:"css"} (css-pattern-generator alias) selects CSS output:
+     the same pattern as copyable CSS, with a live PNG preview. Motifs without
+     a pure-CSS equivalent say so in the CSS box instead. */
+  var outMode=p6PresetPick(preset,"output",["css","png"])||"png";
+  var cssBox=null, cssWrap=null;
+  function patternCss(s){
+    var defs={
+      dots:function(st){ return "background-color: "+st.bg+";\nbackground-image: radial-gradient("+st.fg+" "+Math.max(2,(st.tile||36)*0.14)+"px, transparent "+Math.max(3,(st.tile||36)*0.15)+"px);\nbackground-size: "+(st.tile||36)+"px "+(st.tile||36)+"px;"; },
+      grid:function(st){ return "background-color: "+st.bg+";\nbackground-image: linear-gradient("+st.fg+" 1px, transparent 1px), linear-gradient(90deg, "+st.fg+" 1px, transparent 1px);\nbackground-size: "+(st.tile||36)+"px "+(st.tile||36)+"px;"; },
+      diag:function(st){ return "background-color: "+st.bg+";\nbackground-image: repeating-linear-gradient(45deg, "+st.fg+" 0, "+st.fg+" "+Math.max(2,(st.lw||3))+"px, transparent "+(st.lw||3)+"px, transparent "+(st.tile||36)+"px);"; },
+      check:function(st){ var t=st.tile||36; return "background-color: "+st.bg+";\nbackground-image: conic-gradient("+st.fg+" 25%, transparent 0 50%, "+st.fg+" 0 75%, transparent 0);\nbackground-size: "+t+"px "+t+"px;"; }
+    };
+    var fn=defs[s.shape||"dots"];
+    return fn? fn(s) : null;
+  }
   p6Gen(root,{title:"Pattern generator", outName:"pattern-sheet", controls:function(p,s,d){
     fxSelect(p,"Motif",[["dots","Dots"],["grid","Grid"],["diag","Diagonal lines"],["cross","Crosses"],["zigzag","Zigzag"],["tri","Triangles"],["check","Checkerboard"]],"dots",s,"shape",d);
     fxSlider(p,"Tile size",16,120,44,2,"px",s,"tile",d); fxSlider(p,"Line weight",1,8,2,1,"px",s,"lw",d);
     fxColor(p,"Motif colour","#1b1712",s,"fg",d); fxColor(p,"Background","#f6f2e9",s,"bg",d);
+    fxSelect(p,"Output",[["png","PNG image"],["css","CSS code"]],outMode,s,"output",d);
+    cssWrap=el("div"); cssWrap.appendChild(el("h3","","CSS — click to copy")); cssBox=outBox(); cssBox.style.cursor="pointer"; cssBox.addEventListener("click", function(){ copyText(cssBox.textContent); }); cssWrap.appendChild(cssBox); p.appendChild(cssWrap);
   }, draw:function(c,s){
     c.width=1200; c.height=800; var x=c.getContext("2d");
     var tile=p6PatternTile(s.shape||"dots", s.tile||44, s.fg||"#1b1712", s.bg||"#f6f2e9", s.lw||2);
     var pat=x.createPattern(tile,"repeat"); x.fillStyle=pat; x.fillRect(0,0,c.width,c.height);
-  }, extra:function(row, s, canvas, m){ row.appendChild(btn("Download tile only", false, function(){ var tile=p6PatternTile(s.shape||"dots", s.tile||44, s.fg||"#1b1712", s.bg||"#f6f2e9", s.lw||2); p6Download(tile, "pattern-tile.png", "image/png", 0.92, m); })); }});
+    if(cssBox){
+      var css=patternCss(s);
+      cssBox.textContent=css||"This motif has no pure-CSS equivalent — download the PNG tile instead.";
+      cssWrap.style.display=(s.output==="css")?"":"none";
+    }
+  }, extra:function(row, s, canvas, m){ row.appendChild(btn("Download tile only", false, function(){ var tile=p6PatternTile(s.shape||"dots", s.tile||44, s.fg||"#1b1712", s.bg||"#f6f2e9", s.lw||2); p6Download(tile, "pattern-tile.png", "image/png", 0.92, m); })); row.appendChild(btn("Copy CSS", false, function(){ if(cssBox && cssBox.textContent) copyText(cssBox.textContent); })); }});
 };
 
-BUILDERS["noise-texture-generator"]=function(root){
+BUILDERS["noise-texture-generator"]=function(root, preset){
+  /* Preset {output:"css"} (css-noise-generator alias) selects CSS output:
+     the same grain as a copyable SVG-turbulence data-URI background. */
+  var outMode=p6PresetPick(preset,"output",["css","png"])||"png";
+  var cssBox=null, cssWrap=null;
+  function noiseCss(s){
+    var amt=Math.round(((s.amt==null?45:s.amt))/100*100)/100;
+    var svg="<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='"+(s.type==="color"?"1":"0")+"'/></filter><rect width='240' height='240' filter='url(#n)' opacity='"+amt+"'/></svg>";
+    var css="background-color: "+(s.base||"#808080")+";\nbackground-image: url(\"data:image/svg+xml;utf8,"+encodeURIComponent(svg)+"\");";
+    if(s.type==="alpha") css+="\n/* Overlay: the noise layer is semi-transparent — stack it over any background. */";
+    return css;
+  }
   p6Gen(root,{title:"Noise texture generator", outName:"noise-texture", regen:true, controls:function(p,s,d){
     fxSelect(p,"Size",[["1024","1024 × 1024"],["512","512 × 512"],["1920x1080","1920 × 1080"]],"1024",s,"size",d);
     fxSelect(p,"Type",[["mono","Monochrome grain"],["color","Colour noise"],["alpha","Transparent grain (overlay)"]],"mono",s,"type",d);
     fxSlider(p,"Intensity",5,100,45,1,"%",s,"amt",d);
     fxColor(p,"Base colour (mono)","#808080",s,"base",d);
+    fxSelect(p,"Output",[["png","PNG image"],["css","CSS code"]],outMode,s,"output",d);
+    cssWrap=el("div"); cssWrap.appendChild(el("h3","","CSS — click to copy")); cssBox=outBox(); cssBox.style.cursor="pointer"; cssBox.addEventListener("click", function(){ copyText(cssBox.textContent); }); cssWrap.appendChild(cssBox); p.appendChild(cssWrap);
   }, draw:function(c,s){
     var W=1024,H=1024; if(s.size==="512"){W=H=512;} if(s.size==="1920x1080"){W=1920;H=1080;}
     c.width=W; c.height=H; var x=c.getContext("2d"), id=x.createImageData(W,H), dd=id.data, amt=(s.amt==null?45:s.amt)/100, base=p6Rgb(s.base||"#808080");
@@ -1306,7 +1777,8 @@ BUILDERS["noise-texture-generator"]=function(root){
       else { var n=(Math.random()-0.5)*2*amt*255; dd[i]=base[0]+n; dd[i+1]=base[1]+n; dd[i+2]=base[2]+n; dd[i+3]=255; }
     }
     x.putImageData(id,0,0);
-  }});
+    if(cssBox){ cssBox.textContent=noiseCss(s); cssWrap.style.display=(s.output==="css")?"":"none"; }
+  }, extra:function(row, s, canvas, m){ row.appendChild(btn("Copy CSS", false, function(){ if(cssBox && cssBox.textContent) copyText(cssBox.textContent); })); }});
 };
 
 BUILDERS["css-pattern-generator"]=function(root){
@@ -1389,7 +1861,11 @@ BUILDERS["image-to-ico"]=function(root){
   function drawPrev(){ var img=shell.state.img; if(!img) return; shell.canvas.width=img.naturalWidth; shell.canvas.height=img.naturalHeight; shell.canvas.getContext("2d").drawImage(img,0,0); }
 };
 
-BUILDERS["gif-maker"]=function(root){
+BUILDERS["gif-maker"]=function(root, preset){
+  /* Presets {fit:"cover"|"contain", pingpong:true} (gif-maker-media alias).
+     Cover (default) crops each frame to fill; contain letterboxes on white. */
+  var fit0=p6PresetPick(preset,"fit",["cover","contain"])||"cover";
+  var pp=p6Preset(preset), pingpong0=!!(pp&&pp.pingpong===true);
   var p=panel("GIF maker");
   var fi=fileInput("image/*", true); p.appendChild(field("Choose the frames (in order)", fi));
   var list=el("div","file-list"); p.appendChild(list);
@@ -1397,6 +1873,8 @@ BUILDERS["gif-maker"]=function(root){
   fxSelect(p,"Frame width",[["480","480 px"],["320","320 px"],["240","240 px"],["640","640 px"]],"480",state,"w",function(){});
   fxSlider(p,"Delay between frames",60,2000,400,20,"ms",state,"delay",function(){});
   fxCheck(p,"Loop forever",true,state,"loop",function(){});
+  fxSelect(p,"Fit",[["cover","Cover — crop each frame to fill"],["contain","Contain — fit inside, letterboxed on white"]],fit0,state,"fit",function(){});
+  fxCheck(p,"Ping-pong loop (play forward, then back again)",pingpong0,state,"pingpong",function(){});
   var prev=el("img","preview"); prev.style.display="none"; prev.alt="Animated GIF preview"; p.appendChild(prev);
   var m=msgBox(); p.appendChild(m);
   var files=[], gifBlob=null;
@@ -1413,10 +1891,13 @@ BUILDERS["gif-maker"]=function(root){
       H=Math.round(W*imgs[0].naturalHeight/imgs[0].naturalWidth);
       for(var i=0;i<imgs.length;i++){
         var cv=p6Canvas(W,H), x=cv.getContext("2d");
-        var sc=Math.max(W/imgs[i].naturalWidth, H/imgs[i].naturalHeight), dw=imgs[i].naturalWidth*sc, dh=imgs[i].naturalHeight*sc;
+        var sc, dw, dh;
+        if(state.fit==="contain"){ sc=Math.min(W/imgs[i].naturalWidth, H/imgs[i].naturalHeight); dw=imgs[i].naturalWidth*sc; dh=imgs[i].naturalHeight*sc; x.fillStyle="#ffffff"; x.fillRect(0,0,W,H); }
+        else { sc=Math.max(W/imgs[i].naturalWidth, H/imgs[i].naturalHeight); dw=imgs[i].naturalWidth*sc; dh=imgs[i].naturalHeight*sc; }
         x.drawImage(imgs[i], (W-dw)/2, (H-dh)/2, dw, dh);
         frames.push(x.getImageData(0,0,W,H));
       }
+      if(state.pingpong && frames.length>2) frames=frames.concat(frames.slice(1,-1).reverse());
       gifBlob=p6GifEncode(frames, W, H, Math.round((state.delay||400)/10), state.loop!==false);
       prev.src=URL.createObjectURL(gifBlob); prev.style.display="block";
       msg(m,"ok","GIF built — "+W+" × "+H+", "+frames.length+" frames, "+fmtBytes(gifBlob.size)+". Colours are quantised to a 256-colour palette, as GIF requires.");

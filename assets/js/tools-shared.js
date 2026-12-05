@@ -2368,6 +2368,9 @@ function p7Pdf(root, cfg){
   var m=msgBox(); p.appendChild(m);
   var S={files:[], docs:[], bufs:[]};
   var R={p:p, fi:fi, info:info, ctrl:ctrl, prev:prev, out:out, m:m, S:S};
+  /* The controls callback was never invoked: every p7Pdf tool that builds its
+     UI via controls: rendered with no controls at all. Invoke it here, once. */
+  if(cfg.controls){ try{ cfg.controls(ctrl, S, R); }catch(e){ msg(m,"err",e.message||String(e)); } }
   function showInfo(){
     if(!S.files.length){ info.hidden=true; return; }
     var tot=0, pages=0;

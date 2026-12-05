@@ -55,6 +55,12 @@ function allURLs(){
   return out;
 }
 
+/* Total sitemap URLs: home + 12 categories + every tool slug (371 real tools
+   + 184 aliases, which keep their URLs) in 22 locales, + contact & privacy. */
+function totalURLCount(){
+  return (1 + CAT_ORDER.length + DIRECTORY.length) * LOCALES.length + 2;
+}
+
 
 /* ---------- SEO: title, meta, hreflang, JSON-LD ---------- */
 function updateSEO(){
@@ -65,13 +71,13 @@ function updateSEO(){
     title = locName(t) + " — Toolnest";
     desc = t.desc + " " + L("freeLine") + ".";
   } else if(page.type==="cat"){
-    title = locCat(page.id) + " — Toolnest · 547 " + L("toolsWord");
-    desc = CATS[page.id].desc + " " + DIRECTORY.filter(function(d){ return d[1].indexOf(page.id)>-1; }).length + " " + L("catTools");
+    title = locCat(page.id) + " — Toolnest · " + REAL_TOOL_COUNT + " " + L("toolsWord");
+    desc = CATS[page.id].desc + " " + DIRECTORY.filter(function(d){ return d[1].indexOf(page.id)>-1 && !(TOOLMAP[d[0]] && TOOLMAP[d[0]].aliasOf); }).length + " " + L("catTools");
   } else if(page.type==="page"){
     title = page.id.charAt(0).toUpperCase() + page.id.slice(1) + " — Toolnest";
     desc = L("lede").replace(/<[^>]+>/g,"").slice(0,300);
   } else {
-    title = "Toolnest — 547 " + L("toolsWord") + " · " + loc[2] + " · 12,322 URLs";
+    title = "Toolnest — " + REAL_TOOL_COUNT + " " + L("toolsWord") + " · " + loc[2] + " · " + totalURLCount().toLocaleString("en-US") + " URLs";
     desc = L("lede").replace(/<[^>]+>/g,"").slice(0,300);
   }
   document.title = title;
@@ -98,7 +104,7 @@ function updateSEO(){
     var tt = TOOLMAP[page.id];
     obj = {"@context":"https://schema.org","@type":"WebApplication","name":locName(tt),"url":SEO_BASE+pagePath(curLang,page),"applicationCategory":locCat(tt.cat),"operatingSystem":"Any","inLanguage":curLang,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}};
   } else if(page.type==="cat"){
-    obj = {"@context":"https://schema.org","@type":"ItemList","name":locCat(page.id),"url":SEO_BASE+pagePath(curLang,page),"inLanguage":curLang,"numberOfItems":DIRECTORY.filter(function(d){ return d[1].indexOf(page.id)>-1; }).length};
+    obj = {"@context":"https://schema.org","@type":"ItemList","name":locCat(page.id),"url":SEO_BASE+pagePath(curLang,page),"inLanguage":curLang,"numberOfItems":DIRECTORY.filter(function(d){ return d[1].indexOf(page.id)>-1 && !(TOOLMAP[d[0]] && TOOLMAP[d[0]].aliasOf); }).length};
   } else {
     obj = {"@context":"https://schema.org","@type":"WebSite","name":"Toolnest","url":SEO_BASE+pagePath(curLang,page),"inLanguage":curLang,"description":desc};
   }
@@ -115,7 +121,7 @@ function openCat(key){
   ["#toolsView","#collectionView","#moreView","#howView"].forEach(function(s){ var n=$(s); if(n) n.hidden=true; });
   $("#catCrumb").textContent = locCat(key);
   var icon = $("#catIcon"); icon.style.background = CATS[key].tint;
-  var tools = DIRECTORY.filter(function(d){ return d[1].indexOf(key)>-1; }).map(function(d){ return TOOLMAP[d[0]]; }).filter(Boolean);
+  var tools = DIRECTORY.filter(function(d){ return d[1].indexOf(key)>-1; }).map(function(d){ return TOOLMAP[d[0]]; }).filter(function(t){ return t && !t.aliasOf; });
   icon.innerHTML = tools.length && ICONS[tools[0].icon] ? ICONS[tools[0].icon] : "";
   $("#catName").textContent = locCat(key);
   $("#catDesc").textContent = CATS[key].desc + " " + tools.length + " " + L("catTools");
@@ -197,7 +203,7 @@ function applyLocale(){
   setText("#smT", L("smT")); setText("#smD", L("smD"));
   setText("#backHome", L("back")); setText("#freeLine", L("freeLine")); setText("#relT", L("related"));
   var pi = $("#paletteInput"); if(pi) pi.placeholder = L("palPh");
-  setText("#palFoot", "★ = " + L("liveNow") + " (547 " + L("toolsWord") + " · 22)");
+  setText("#palFoot", "★ = " + L("liveNow") + " (" + REAL_TOOL_COUNT + " " + L("toolsWord") + " · 22)");
   setText("#dlSitemap", L("dlSitemap")); setText("#dlRobots", L("dlRobots")); setText("#cpHreflang", L("cpHreflang"));
   var sms = $("#smSearch"); if(sms) sms.placeholder = L("smPh");
   var sml = $("#smLang"); if(sml && sml.options.length) sml.options[0].textContent = L("allLangs");
@@ -213,8 +219,8 @@ function applyLocale(){
       '<div class="step"><b>'+esc(L("step2t"))+'</b><p>Results update as you work. No upload wait, no “loading tool…” screen.</p></div>'+
       '<div class="step"><b>'+esc(L("step3t"))+'</b><p>Take the result with you. Nothing is kept on any server — there isn’t one.</p></div>';
     var rel = $("#relatedCards"); rel.innerHTML = "";
-    TOOLS.filter(function(x){ return x.slug!==t.slug && (x.cat===t.cat || (DIRMAP[t.slug]||[]).indexOf(x.cat)>-1); })
-      .concat(TOOLS.filter(function(x){ return x.slug!==t.slug; }))
+    TOOLS.filter(function(x){ return !x.aliasOf && x.slug!==t.slug && (x.cat===t.cat || (DIRMAP[t.slug]||[]).indexOf(x.cat)>-1); })
+      .concat(TOOLS.filter(function(x){ return !x.aliasOf && x.slug!==t.slug; }))
       .filter(function(x,i,a){ return a.indexOf(x)===i; }).slice(0,4)
       .forEach(function(x){ rel.appendChild(toolCard(x)); });
   }
@@ -245,7 +251,7 @@ function hashForPath(path){
 function renderSM(){
   var list = $("#smList"); if(!list || !SM_URLS) return;
   var res = smResults();
-  $("#smCount").textContent = res.length.toLocaleString("en-US") + " / 12,322 URLs";
+  $("#smCount").textContent = res.length.toLocaleString("en-US") + " / " + totalURLCount().toLocaleString("en-US") + " URLs";
   list.innerHTML = "";
   res.slice(0, smLimit).forEach(function(u){
     var row = el("div","sm-row");
@@ -268,7 +274,7 @@ function buildSitemap(){
   var pages = allPages(), out = ['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'];
   function emit(page, langs){
     langs.forEach(function(l){
-      out.push("<url><loc>"+SEO_BASE+pagePath(l, page)+"</loc><lastmod>2026-12-05</lastmod>");
+      out.push("<url><loc>"+SEO_BASE+pagePath(l, page)+"</loc><lastmod>2026-12-06</lastmod>");
       langs.forEach(function(a){ out.push('<xhtml:link rel="alternate" hreflang="'+a+'" href="'+SEO_BASE+pagePath(a, page)+'"/>'); });
       out.push('<xhtml:link rel="alternate" hreflang="x-default" href="'+SEO_BASE+pagePath("en", page)+'"/></url>');
     });
@@ -337,8 +343,9 @@ function syncNav(page){
   $("#smSearch").addEventListener("input", function(){ smLimit = 80; renderSM(); });
   sml.addEventListener("change", function(){ smLimit = 80; renderSM(); });
   $("#dlSitemap").addEventListener("click", function(){
-    toast("Building sitemap.xml — 12,322 URLs…");
-    setTimeout(function(){ downloadText(buildSitemap(), "sitemap.xml", "application/xml;charset=utf-8"); toast("sitemap.xml downloaded — 12,322 URLs"); }, 30);
+    var n = totalURLCount().toLocaleString("en-US");
+    toast("Building sitemap.xml — " + n + " URLs…");
+    setTimeout(function(){ downloadText(buildSitemap(), "sitemap.xml", "application/xml;charset=utf-8"); toast("sitemap.xml downloaded — " + n + " URLs"); }, 30);
   });
   $("#dlRobots").addEventListener("click", function(){
     downloadText("User-agent: *\nAllow: /\n\nSitemap: "+SEO_BASE+"/sitemap.xml\n", "robots.txt", "text/plain;charset=utf-8");

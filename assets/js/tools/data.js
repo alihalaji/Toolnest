@@ -6,7 +6,8 @@
 
 
 /* ---- CSV Studio ---- */
-BUILDERS["csv-studio"]=function(root){
+/* Preset {mode:"sort"} (csv-sort-filter alias) is accepted and ignored — the studio already sorts/filters. */
+BUILDERS["csv-studio"]=function(root, preset){
   var p=panel("Your CSV");
   var fi=fileInput(".csv,text/csv");
   var input=area("Paste CSV here, open a file, or load the sample…"); input.value=SAMPLE_CSV;
@@ -97,7 +98,7 @@ BUILDERS["csv-to-json"]=function(root){
 
 
 /* ---- JSON Formatter ---- */
-BUILDERS["json-formatter"]=function(root){
+BUILDERS["json-formatter"]=function(root, preset){
   var p=panel("Format JSON");
   var input=area('Paste JSON here — e.g. {"name":"Ada","skills":["math","code"],"active":true}');
   input.value='{"name":"Ada","skills":["math","code"],"active":true}';
@@ -123,7 +124,10 @@ BUILDERS["json-formatter"]=function(root){
   root.appendChild(p);
   fi0();
   function fi0(){ /* file drop support */ window.__acceptDropped=function(f){ f.text().then(function(t){ input.value=t; run(false); toast("Loaded “"+f.name+"”"); }); }; }
-  run(false);
+  /* Presets: {mode:"minify"} → Minified indent on load; {mode:"sort"} → sort keys & format on load. */
+  if(preset && preset.mode==="minify"){ indent.value="0"; run(false); }
+  else if(preset && preset.mode==="sort"){ run(true); }
+  else run(false);
 };
 
 
@@ -171,7 +175,7 @@ BUILDERS["json-validator"]=function(root){
 
 
 /* ---------- JSON tools ---------- */
-BUILDERS["json-studio"]=function(root){
+BUILDERS["json-studio"]=function(root, preset){
   jsonWorkbench(root,{title:"JSON Studio — format, stats & tree", sample:SAMPLE_JSON_NESTED, outputLabel:"Formatted JSON",
     controls:function(c,ctx,r){ ctrlSelect(c,"Indent",[["2","2 spaces"],["4","4 spaces"],["\t","Tab"]],"indent",ctx,r,"2"); ctrlCheck(c,"Sort keys","sort",ctx,r,false); },
     transform:function(val,ctx){
@@ -180,6 +184,12 @@ BUILDERS["json-studio"]=function(root){
       var ind=ctx.options.indent==="\t"? "\t" : +ctx.options.indent;
       return {text:JSON.stringify(v,null,ind), html:'<h3 style="margin:0 0 8px">Tree view</h3>'+dTreeHtml(val), stats:kvStats([[s.keys,"Keys"],[s.objects,"Objects"],[s.arrays,"Arrays"],[s.depth,"Max depth"],[s.strings+s.numbers+s.bools+s.nulls,"Scalar values"]]), msg:"Valid JSON."};
     }});
+  /* Preset: {mode:"tree"} (json-viewer alias) — expand every tree node and bring it into view. */
+  if(preset && preset.mode==="tree"){
+    var ds=root.querySelectorAll("details");
+    for(var i=0;i<ds.length;i++) ds[i].open=true;
+    if(ds.length) ds[0].scrollIntoView({block:"nearest"});
+  }
 };
 
 BUILDERS["json-viewer"]=function(root){
@@ -380,9 +390,10 @@ BUILDERS["json-to-typescript"]=function(root){
     }});
 };
 
-BUILDERS["json-to-sql"]=function(root){
-  jsonWorkbench(root,{title:"Convert a JSON array to SQL", sample:SAMPLE_JSON, downloadName:"insert.sql", downloadType:"text/plain;charset=utf-8", outputLabel:"SQL",
-    controls:function(c,ctx,r){ ctrlText(c,"Table name","table",ctx,r,"my_table"); ctrlSelect(c,"Dialect",[["standard","Standard / PostgreSQL"],["mysql","MySQL"],["sqlite","SQLite"]],"dialect",ctx,r,"standard"); ctrlCheck(c,"Include CREATE TABLE","create",ctx,r,true); },
+BUILDERS["json-to-sql"]=function(root, preset){
+  var createCb=null;
+  var api=jsonWorkbench(root,{title:"Convert a JSON array to SQL", sample:SAMPLE_JSON, downloadName:"insert.sql", downloadType:"text/plain;charset=utf-8", outputLabel:"SQL",
+    controls:function(c,ctx,r){ ctrlText(c,"Table name","table",ctx,r,"my_table"); ctrlSelect(c,"Dialect",[["standard","Standard / PostgreSQL"],["mysql","MySQL"],["sqlite","SQLite"]],"dialect",ctx,r,"standard"); createCb=ctrlCheck(c,"Include CREATE TABLE","create",ctx,r,true); },
     transform:function(val,ctx){
       var arr=Array.isArray(val)? val : [val];
       if(!arr.length || typeof arr[0]!=="object" || arr[0]===null) throw new Error("Expected a JSON array of objects.");
@@ -391,6 +402,10 @@ BUILDERS["json-to-sql"]=function(root){
       var rowsValues=arr.map(function(o){ return keys.map(function(k){ var v=o[k]; if(v!=null && typeof v==="object") return JSON.stringify(v); return v==null? null : v; }); });
       return {text:dSqlScript(keys, types, rowsValues, ctx.options.table||"my_table", ctx.options.dialect||"standard", ctx.options.create!==false), stats:kvStats([[arr.length,"Rows"],[keys.length,"Columns"]])};
     }});
+  /* Preset: {mode:"insert-only"} — omit the CREATE TABLE statement. */
+  if(preset && preset.mode==="insert-only" && createCb){
+    createCb.checked=false; api.ctx.options.create=false; api.run();
+  }
 };
 
 BUILDERS["csv-analyzer"]=function(root){
@@ -463,8 +478,8 @@ BUILDERS["csv-cleaner"]=function(root){
     }});
 };
 
-BUILDERS["csv-formatter"]=function(root){
-  csvWorkbench(root,{title:"Format CSV — delimiter & quoting", outputLabel:"Formatted CSV", downloadName:"formatted.csv",
+BUILDERS["csv-formatter"]=function(root, preset){
+  var api=csvWorkbench(root,{title:"Format CSV — delimiter & quoting", outputLabel:"Formatted CSV", downloadName:"formatted.csv",
     controls:function(c,ctx,r){
       ctrlSelect(c,"Output delimiter",[[",","Comma ,"],[";","Semicolon ;"],["\t","Tab"],["|","Pipe |"],[" ","Space"]],"odelim",ctx,r,",");
       ctrlSelect(c,"Quoting",[["minimal","Minimal — only when needed"],["all","Quote every cell"],["none","No quotes (delimiter inside cells becomes a space)"]],"quoting",ctx,r,"minimal");
@@ -476,6 +491,21 @@ BUILDERS["csv-formatter"]=function(root){
       if(o.trim) out=rows.map(function(r){ return r.map(function(c){ return String(c==null?"":c).trim(); }); });
       return {text:dEmitCsv(out, o.odelim||",", o.quoting||"minimal"), stats:kvStats([[rows.length,"Rows"],[rows[0]?rows[0].length:0,"Columns"]])};
     }});
+  /* Presets: {out:"tab"|"semicolon"|"comma"|"pipe"|"space"} sets the output delimiter;
+     {in:"tab"} sets the input delimiter to tab (tsv-to-csv alias). */
+  if(preset && (preset.out!=null || preset.in!=null)){
+    var OUTMAP={tab:"\t", semicolon:";", comma:",", pipe:"|", space:" "};
+    var inSel=null, outSel=null;
+    var sels=root.querySelectorAll("select");
+    for(var i=0;i<sels.length;i++){
+      var opts=sels[i].querySelectorAll("option"), hasAuto=false, hasMinimal=false;
+      for(var j=0;j<opts.length;j++){ if(opts[j].value==="auto") hasAuto=true; if(opts[j].value==="minimal") hasMinimal=true; }
+      if(hasAuto) inSel=sels[i];
+      else if(!hasMinimal) outSel=sels[i];
+    }
+    if(preset.out!=null && OUTMAP[preset.out]!=null && outSel){ outSel.value=OUTMAP[preset.out]; outSel.dispatchEvent(new Event("change")); }
+    if(preset.in==="tab" && inSel){ inSel.value="\t"; inSel.dispatchEvent(new Event("change")); }
+  }
 };
 
 BUILDERS["csv-delimiter-converter"]=function(root){
@@ -622,12 +652,13 @@ BUILDERS["csv-sort-filter"]=function(root){
     }});
 };
 
-BUILDERS["csv-to-sql"]=function(root){
-  csvWorkbench(root,{title:"Convert CSV to SQL", outputLabel:"SQL", downloadName:"insert.sql", downloadType:"text/plain;charset=utf-8",
+BUILDERS["csv-to-sql"]=function(root, preset){
+  var createCb=null;
+  var api=csvWorkbench(root,{title:"Convert CSV to SQL", outputLabel:"SQL", downloadName:"insert.sql", downloadType:"text/plain;charset=utf-8",
     controls:function(c,ctx,r){
       ctrlText(c,"Table name","table",ctx,r,"my_table");
       ctrlSelect(c,"Dialect",[["standard","Standard / PostgreSQL"],["mysql","MySQL"],["sqlite","SQLite"]],"dialect",ctx,r,"standard");
-      ctrlCheck(c,"Include CREATE TABLE","create",ctx,r,true);
+      createCb=ctrlCheck(c,"Include CREATE TABLE","create",ctx,r,true);
     },
     transform:function(rows, api){
       if(rows.length<2) throw new Error("Need a header row plus at least one data row.");
@@ -640,6 +671,10 @@ BUILDERS["csv-to-sql"]=function(root){
       var values=body.map(function(r){ return headers.map(function(_,ci){ var v=r[ci]; if(dIsMissing(v)) return null; return types[ci]==="number"? Number(String(v).replace(/,/g,"")) : v; }); });
       return {text:dSqlScript(headers, types, values, api.ctx.options.table||"my_table", api.ctx.options.dialect||"standard", api.ctx.options.create!==false), stats:kvStats([[body.length,"Rows"],[headers.length,"Columns"]])};
     }});
+  /* Preset: {mode:"insert-only"} (sql-insert-generator alias) — omit the CREATE TABLE statement. */
+  if(preset && preset.mode==="insert-only" && createCb){
+    createCb.checked=false; api.ctx.options.create=false; api.run();
+  }
 };
 
 BUILDERS["csv-chart"]=function(root){
@@ -717,7 +752,23 @@ BUILDERS["csv-chart"]=function(root){
     }});
 };
 
-BUILDERS["mock-data-generator"]=function(root){ mockTool(root, null); };
+BUILDERS["mock-data-generator"]=function(root, preset){
+  mockTool(root, null);
+  /* Preset: {format:"csv"} (mock-csv alias) preselects CSV as the export format. */
+  if(preset && (preset.format==="csv" || preset.format==="json")){
+    var sels=root.querySelectorAll("select");
+    for(var i=0;i<sels.length;i++){
+      var opts=sels[i].querySelectorAll("option"), hasCsv=false, hasJson=false;
+      for(var j=0;j<opts.length;j++){ if(opts[j].value==="csv") hasCsv=true; if(opts[j].value==="json") hasJson=true; }
+      if(hasCsv && hasJson){
+        sels[i].value=preset.format;
+        var genBtn=root.querySelector(".btn.primary");
+        if(genBtn) genBtn.click();
+        break;
+      }
+    }
+  }
+};
 
 BUILDERS["mock-csv"]=function(root){ mockTool(root, "csv"); };
 

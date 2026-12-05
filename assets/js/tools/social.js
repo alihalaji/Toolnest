@@ -4,10 +4,23 @@
 */
 "use strict";
 
-BUILDERS["social-image-maker"]=function(root){
-  var sizeSel=panel("Canvas size"); var sel=select([["1080x1080","Square — 1080×1080 (Instagram / general)"],["1080x1350","Portrait — 1080×1350"],["1200x627","Landscape — 1200×627 (LinkedIn / X)"],["1280x720","Video landscape — 1280×720 (YouTube)"],["1080x1920","Story — 1080×1920"]],"1080x1080"); sizeSel.appendChild(field("Size",sel)); root.appendChild(sizeSel);
+BUILDERS["social-image-maker"]=function(root, preset){
+  var SIZES={"instagram-post":"1080x1080","instagram-story":"1080x1920","x-post":"1600x900","x-header":"1500x500","linkedin-post":"1200x627","linkedin-banner":"1584x396","youtube-thumbnail":"1280x720","youtube-banner":"2560x1440"};
+  var initial=(preset&&typeof preset.size==="string"&&SIZES[preset.size])? SIZES[preset.size] : "1080x1080";
+  var NOTES={
+    "1080x1080":"Square 1:1 — works everywhere; Instagram crops portrait feed posts to 4:5, so keep key text centred.",
+    "1080x1350":"Portrait 4:5 — the tallest Instagram feed format; fills more of the screen than square.",
+    "1200x627":"Landscape 1.91:1 — the standard link-preview ratio for LinkedIn and X.",
+    "1280x720":"Thumbnails are read at tiny sizes: short headlines (3–5 words) in the headline field work best.",
+    "1080x1920":"Keep headlines away from the very top (profile row) and bottom (reply box) — the centred and bottom layouts here respect that.",
+    "1600x900":"X post image — 16:9; X crops tall images in the timeline, so landscape is the safe choice.",
+    "1500x500":"Your profile picture overlaps the bottom-left — keep key text to the right or centre.",
+    "1584x396":"Your profile photo overlaps the left side on desktop — keep headlines centred or right-aligned in your source image.",
+    "2560x1440":"Only the centre 1235×338 ‘TV safe area’ shows everywhere — this canvas centres your text there by design when you pick the centred layout."
+  };
+  var sizeSel=panel("Canvas size"); var sel=select([["1080x1080","Square — 1080×1080 (Instagram / general)"],["1080x1350","Portrait — 1080×1350"],["1200x627","Landscape — 1200×627 (LinkedIn / X)"],["1280x720","Video landscape — 1280×720 (YouTube)"],["1080x1920","Story — 1080×1920"],["1600x900","X post — 1600×900"],["1500x500","X header — 1500×500"],["1584x396","LinkedIn banner — 1584×396"],["2560x1440","YouTube banner — 2560×1440"]],initial); sizeSel.appendChild(field("Size",sel)); var note=el("div","hint"); sizeSel.appendChild(note); root.appendChild(sizeSel);
   var host=el("div"); root.appendChild(host);
-  function build(){ host.innerHTML=""; var wh=sel.value.split("x"); p8SocialCanvas(host, parseInt(wh[0],10), parseInt(wh[1],10), "Choose a background photo (optional)", "social-image-"+sel.value+".png"); }
+  function build(){ host.innerHTML=""; var wh=sel.value.split("x"); note.textContent=NOTES[sel.value]||""; p8SocialCanvas(host, parseInt(wh[0],10), parseInt(wh[1],10), "Choose a background photo (optional)", "social-image-"+sel.value+".png"); }
   sel.addEventListener("change",build); build();
 };
 
@@ -36,13 +49,17 @@ BUILDERS["social-image-resizer"]=function(root){
   var lastImg=null; var chk=setInterval(function(){ if(shell.state.img!==lastImg){ lastImg=shell.state.img; renderList(); } if(!document.body.contains(root)) clearInterval(chk); }, 700); renderList();
 };
 
-BUILDERS["profile-picture-maker"]=function(root){
+BUILDERS["profile-picture-maker"]=function(root, preset){
+  var initialShape=(preset&&typeof preset.shape==="string"&&(preset.shape==="circle"||preset.shape==="ellipse"))? preset.shape : "circle";
   var shell=imageToolShell(root,{label:"Choose a portrait photo"});
   var p=panel("Profile picture"); var bg=p8ColorInput("#ffd84d"); var ring=p8ColorInput("#1b1712"); var ringW=range(0,40,10); var zoom=range(100,220,120);
-  p.appendChild(field("Background (shows in corners)",bg)); p.appendChild(field("Ring colour",ring)); p.appendChild(field("Ring width (px at 800px export)",ringW)); p.appendChild(field("Zoom %",zoom));
+  var shape=select([["circle","Circle"],["ellipse","Ellipse"]], initialShape);
+  var cxR=range(0,100,50), cyR=range(0,100,50);
+  p.appendChild(field("Shape",shape)); p.appendChild(field("Background (shows in corners)",bg)); p.appendChild(field("Ring colour",ring)); p.appendChild(field("Ring width (px at 800px export)",ringW)); p.appendChild(field("Zoom %",zoom));
+  p.appendChild(field("Centre — horizontal % (where the face sits)",cxR)); p.appendChild(field("Centre — vertical %",cyR));
   var m=msgBox(); p.appendChild(m); var row=btnRow(); row.appendChild(btn("Download profile picture (800×800 PNG)",true,function(){ if(!shell.state.img){ msg(m,"err","Choose a photo first."); return; } render(); shell.canvas.toBlob(function(b){ download(b,"profile-picture.png"); }, "image/png"); })); p.appendChild(row); root.appendChild(p);
-  function render(){ var img=shell.state.img; if(!img) return; var S=800; shell.canvas.width=S; shell.canvas.height=S; shell.canvas.style.display="block"; var ctx=shell.canvas.getContext("2d"); ctx.fillStyle=bg.value; ctx.fillRect(0,0,S,S); ctx.save(); ctx.beginPath(); ctx.arc(S/2,S/2,S/2-parseInt(ringW.value,10),0,Math.PI*2); ctx.clip(); var z=parseInt(zoom.value,10)/100; var scale=Math.max(S/img.naturalWidth, S/img.naturalHeight)*z; var dw=img.naturalWidth*scale, dh=img.naturalHeight*scale; ctx.drawImage(img,(S-dw)/2,(S-dh)/2,dw,dh); ctx.restore(); if(parseInt(ringW.value,10)>0){ ctx.beginPath(); ctx.arc(S/2,S/2,S/2-parseInt(ringW.value,10)/2,0,Math.PI*2); ctx.lineWidth=parseInt(ringW.value,10); ctx.strokeStyle=ring.value; ctx.stroke(); } }
-  [bg,ring,ringW,zoom].forEach(function(i){ i.addEventListener("input",render); });
+  function render(){ var img=shell.state.img; if(!img) return; var S=800; shell.canvas.width=S; shell.canvas.height=S; shell.canvas.style.display="block"; var ctx=shell.canvas.getContext("2d"); ctx.fillStyle=bg.value; ctx.fillRect(0,0,S,S); var cx=S*parseInt(cxR.value,10)/100, cy=S*parseInt(cyR.value,10)/100, rw=parseInt(ringW.value,10); ctx.save(); ctx.beginPath(); if(shape.value==="ellipse"){ ctx.ellipse(cx,cy,S/2-rw,S*0.36-rw,0,0,Math.PI*2); } else { ctx.arc(cx,cy,S/2-rw,0,Math.PI*2); } ctx.clip(); var z=parseInt(zoom.value,10)/100; var scale=Math.max(S/img.naturalWidth, S/img.naturalHeight)*z; var dw=img.naturalWidth*scale, dh=img.naturalHeight*scale; ctx.drawImage(img,cx-dw/2,cy-dh/2,dw,dh); ctx.restore(); if(rw>0){ ctx.beginPath(); if(shape.value==="ellipse"){ ctx.ellipse(cx,cy,S/2-rw/2,S*0.36-rw/2,0,0,Math.PI*2); } else { ctx.arc(cx,cy,S/2-rw/2,0,Math.PI*2); } ctx.lineWidth=rw; ctx.strokeStyle=ring.value; ctx.stroke(); } }
+  [bg,ring,ringW,zoom,shape,cxR,cyR].forEach(function(i){ i.addEventListener("input",render); i.addEventListener("change",render); });
   var chk=setInterval(function(){ if(shell.state.img) render(); if(!document.body.contains(root)) clearInterval(chk); }, 600);
 };
 
@@ -51,8 +68,9 @@ BUILDERS["social-character-counter"]=function(root){
   textTool(root,{title:"Count against every platform", sample:"Your draft post goes here. Paste it and watch every platform limit update live — no single ‘character count’ tells the whole story.", transform:function(txt){ var n=txt.length; var words=txt.trim()? txt.trim().split(/\s+/).length:0; var lines=limits.map(function(L){ var left=L[1]-n; return (left>=0? "✓ ":"✗ ")+L[0]+": "+n+" / "+L[1]+(left>=0? " ("+left+" left)" : " ("+Math.abs(left)+" OVER)"); }).join("\n"); return {text:lines, stats:kvStats([[n,"Characters"],[words,"Words"],[limits.filter(function(L){ return n<=L[1]; }).length+" / "+limits.length,"Platforms it fits"]])}; }});
 };
 
-BUILDERS["caption-formatter"]=function(root){
-  textTool(root,{title:"Format a caption", sample:"  First line of my caption.   \n\n\n\nSecond paragraph with   extra spaces.\n.\n.\n#travel #food", controls:function(c,ctx,r){ ctrlCheck(c,"Collapse 3+ blank lines to one blank line","collapse",ctx,r,true); ctrlCheck(c,"Trim trailing spaces on every line","trim",ctx,r,true); ctrlCheck(c,"Move hashtags to their own final paragraph","moveTags",ctx,r,false); }, transform:function(txt,ctx){ var t=txt; var tags=[]; if(ctx.options.moveTags){ t=t.replace(/#[\p{L}\p{N}_]+/gu,function(m){ tags.push(m); return ""; }); } var lines=t.split("\n").map(function(l){ return ctx.options.trim? l.replace(/\s+$/,"").replace(/\s{2,}/g," ") : l; }); t=lines.join("\n"); if(ctx.options.collapse) t=t.replace(/\n{3,}/g,"\n\n"); t=t.trim(); if(tags.length) t+="\n\n"+tags.join(" "); return t; }});
+BUILDERS["caption-formatter"]=function(root, preset){
+  var presetGap=(preset&&preset.mode==="linebreaks")? "1" : "keep";
+  textTool(root,{title:"Format a caption", sample:"  First line of my caption.   \n\n\n\nSecond paragraph with   extra spaces.\n.\n.\n#travel #food", controls:function(c,ctx,r){ ctrlCheck(c,"Collapse 3+ blank lines to one blank line","collapse",ctx,r,true); ctrlCheck(c,"Trim trailing spaces on every line","trim",ctx,r,true); ctrlCheck(c,"Move hashtags to their own final paragraph","moveTags",ctx,r,false); ctrlSelect(c,"Paragraph gap — normalise spacing between paragraphs",[["keep","Keep as typed"],["1","One blank line"],["2","Two blank lines"]],"gap",ctx,r,presetGap); }, transform:function(txt,ctx){ var t=txt; var tags=[]; if(ctx.options.moveTags){ t=t.replace(/#[\p{L}\p{N}_]+/gu,function(m){ tags.push(m); return ""; }); } var lines=t.split("\n").map(function(l){ return ctx.options.trim? l.replace(/\s+$/,"").replace(/\s{2,}/g," ") : l; }); t=lines.join("\n"); if(ctx.options.collapse) t=t.replace(/\n{3,}/g,"\n\n"); t=t.trim(); if(tags.length) t+="\n\n"+tags.join(" "); if(ctx.options.gap==="1"||ctx.options.gap==="2"){ var paras=t.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean); t=paras.join(ctx.options.gap==="2"? "\n\n\n" : "\n\n"); } return t; }});
 };
 
 BUILDERS["line-break-formatter"]=function(root){

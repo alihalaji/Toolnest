@@ -74,17 +74,17 @@
     }
   },
   "listingCounts": {
-    "developer": 134,
-    "images": 99,
-    "utilities": 91,
-    "text": 68,
-    "pdf": 61,
+    "developer": 135,
+    "images": 100,
+    "utilities": 92,
+    "text": 70,
+    "pdf": 63,
     "design": 45,
     "media": 41,
     "data": 38,
     "security": 36,
     "social": 33,
-    "business": 32,
+    "business": 33,
     "files": 17
   },
   "categoryOrder": [
@@ -220,7 +220,8 @@
       "cat": "developer",
       "icon": "diff",
       "desc": "Compare two texts line by line and see additions and removals highlighted.",
-      "kw": "diff compare text difference"
+      "kw": "diff compare text difference",
+      "aliasOf": "text-diff"
     },
     {
       "slug": "base64",
@@ -284,7 +285,8 @@
       "cat": "files",
       "icon": "zip",
       "desc": "Bundle multiple files into a single ZIP archive, entirely in your browser.",
-      "kw": "zip archive create compress files bundle"
+      "kw": "zip archive create compress files bundle",
+      "aliasOf": "zip-tool"
     },
     {
       "slug": "color-tools",
@@ -308,7 +310,8 @@
       "cat": "text",
       "icon": "edit",
       "desc": "Paste markdown and see it rendered instantly — headings, lists, code and links.",
-      "kw": "markdown preview render md"
+      "kw": "markdown preview render md",
+      "aliasOf": "markdown-editor"
     },
     {
       "slug": "text-cleaner",
@@ -340,7 +343,11 @@
       "cat": "text",
       "icon": "clock",
       "desc": "Reading and speaking time at slow, average and fast speeds, plus word count.",
-      "kw": "reading time speaking time wpm words per minute"
+      "kw": "reading time speaking time wpm words per minute",
+      "aliasOf": "word-counter",
+      "preset": {
+        "tab": "reading"
+      }
     },
     {
       "slug": "remove-duplicate-lines",
@@ -380,7 +387,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Pull every http, https and www link out of any text, deduplicated.",
-      "kw": "extract urls links find href"
+      "kw": "extract urls links find href",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "urls"
+      }
     },
     {
       "slug": "extract-emails",
@@ -388,7 +399,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Find every email address in a block of text, deduplicated and sorted.",
-      "kw": "extract emails find email addresses list"
+      "kw": "extract emails find email addresses list",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "emails"
+      }
     },
     {
       "slug": "extract-hashtags",
@@ -396,7 +411,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Extract #hashtags from social copy, with counts and a clean list.",
-      "kw": "extract hashtags find tags social"
+      "kw": "extract hashtags find tags social",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "hashtags"
+      }
     },
     {
       "slug": "extract-mentions",
@@ -404,7 +423,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Extract @mentions from any text, deduplicated with frequency counts.",
-      "kw": "extract mentions usernames at sign"
+      "kw": "extract mentions usernames at sign",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "mentions"
+      }
     },
     {
       "slug": "case-converter",
@@ -420,7 +443,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to camelCase for JavaScript variables and keys.",
-      "kw": "camelcase camel case variable javascript"
+      "kw": "camelcase camel case variable javascript",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "camel"
+      }
     },
     {
       "slug": "pascal-case",
@@ -428,7 +455,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to PascalCase for classes and components.",
-      "kw": "pascalcase pascal case class component"
+      "kw": "pascalcase pascal case class component",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "pascal"
+      }
     },
     {
       "slug": "snake-case",
@@ -436,7 +467,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to snake_case for Python, Ruby and databases.",
-      "kw": "snake case underscore python database"
+      "kw": "snake case underscore python database",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "snake"
+      }
     },
     {
       "slug": "kebab-case",
@@ -444,7 +479,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to kebab-case for URLs, CSS and file names.",
-      "kw": "kebab case hyphen url slug css"
+      "kw": "kebab case hyphen url slug css",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "kebab"
+      }
     },
     {
       "slug": "slug-generator",
@@ -500,7 +539,8 @@
       "cat": "text",
       "icon": "braces",
       "desc": "Convert markdown to clean, standalone HTML you can copy or download.",
-      "kw": "markdown to html convert md markup"
+      "kw": "markdown to html convert md markup",
+      "aliasOf": "markdown-editor"
     },
     {
       "slug": "html-to-markdown",
@@ -540,7 +580,11 @@
       "cat": "text",
       "icon": "check",
       "desc": "Find repeated words and doubled words like 'the the' with frequencies.",
-      "kw": "duplicate word finder repeated words frequency"
+      "kw": "duplicate word finder repeated words frequency",
+      "aliasOf": "repetition-finder",
+      "preset": {
+        "n": 1
+      }
     },
     {
       "slug": "repeated-phrase-finder",
@@ -548,7 +592,11 @@
       "cat": "text",
       "icon": "check",
       "desc": "Find repeated 2–4 word phrases so you can vary repetitive writing.",
-      "kw": "repeated phrase finder ngram repetition"
+      "kw": "repeated phrase finder ngram repetition",
+      "aliasOf": "repetition-finder",
+      "preset": {
+        "n": 2
+      }
     },
     {
       "slug": "shuffle-lines",
@@ -596,7 +644,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Pull every number — integers, decimals, currency and percentages — from text.",
-      "kw": "extract numbers find digits numeric values"
+      "kw": "extract numbers find digits numeric values",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "numbers"
+      }
     },
     {
       "slug": "extract-phone-numbers",
@@ -604,7 +656,11 @@
       "cat": "text",
       "icon": "b64",
       "desc": "Find phone numbers in international and local formats from any text.",
-      "kw": "extract phone numbers find telephone mobile"
+      "kw": "extract phone numbers find telephone mobile",
+      "aliasOf": "extract-text",
+      "preset": {
+        "type": "phones"
+      }
     },
     {
       "slug": "constant-case",
@@ -612,7 +668,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert to CONSTANT_CASE for environment variables and constants.",
-      "kw": "constant case screaming snake uppercase underscore"
+      "kw": "constant case screaming snake uppercase underscore",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "constant"
+      }
     },
     {
       "slug": "dot-case",
@@ -620,7 +680,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to dot.case for namespaces and config keys.",
-      "kw": "dot case dotted namespace config"
+      "kw": "dot case dotted namespace config",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "dot"
+      }
     },
     {
       "slug": "path-case",
@@ -628,7 +692,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Convert any phrase to path/case for routes, folders and URLs.",
-      "kw": "path case slash route folder url"
+      "kw": "path case slash route folder url",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "path"
+      }
     },
     {
       "slug": "lowercase",
@@ -636,7 +704,11 @@
       "cat": "developer",
       "icon": "type",
       "desc": "Convert all text to lowercase instantly, with live character count.",
-      "kw": "lowercase convert lower case small letters"
+      "kw": "lowercase convert lower case small letters",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "lower"
+      }
     },
     {
       "slug": "uppercase",
@@ -644,7 +716,11 @@
       "cat": "developer",
       "icon": "type",
       "desc": "Convert all text to UPPERCASE instantly, with live character count.",
-      "kw": "uppercase convert upper case capital letters"
+      "kw": "uppercase convert upper case capital letters",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "upper"
+      }
     },
     {
       "slug": "title-case",
@@ -652,7 +728,11 @@
       "cat": "developer",
       "icon": "type",
       "desc": "Title Case with proper handling of small words — a, an, the, of, in…",
-      "kw": "title case headline capitalize heading"
+      "kw": "title case headline capitalize heading",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "title"
+      }
     },
     {
       "slug": "sentence-case",
@@ -660,7 +740,11 @@
       "cat": "developer",
       "icon": "type",
       "desc": "Capitalise the first letter of every sentence, lowercasing the rest sensibly.",
-      "kw": "sentence case capitalize sentences"
+      "kw": "sentence case capitalize sentences",
+      "aliasOf": "case-converter",
+      "preset": {
+        "case": "sentence"
+      }
     },
     {
       "slug": "sentence-counter",
@@ -668,7 +752,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Count sentences, average length and longest/shortest sentences in your text.",
-      "kw": "sentence counter count sentences length"
+      "kw": "sentence counter count sentences length",
+      "aliasOf": "word-counter",
+      "preset": {
+        "tab": "sentences"
+      }
     },
     {
       "slug": "paragraph-counter",
@@ -676,7 +764,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Count paragraphs, sentences per paragraph and words per paragraph.",
-      "kw": "paragraph counter count paragraphs structure"
+      "kw": "paragraph counter count paragraphs structure",
+      "aliasOf": "word-counter",
+      "preset": {
+        "tab": "paragraphs"
+      }
     },
     {
       "slug": "line-counter",
@@ -684,7 +776,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Count lines, non-empty lines, longest line and average line length.",
-      "kw": "line counter count lines newline"
+      "kw": "line counter count lines newline",
+      "aliasOf": "word-counter",
+      "preset": {
+        "tab": "lines"
+      }
     },
     {
       "slug": "markdown-diff",
@@ -692,7 +788,8 @@
       "cat": "text",
       "icon": "diff",
       "desc": "Compare two markdown documents line by line with additions highlighted.",
-      "kw": "markdown diff compare md changes"
+      "kw": "markdown diff compare md changes",
+      "aliasOf": "text-diff"
     },
     {
       "slug": "fancy-text-generator",
@@ -708,7 +805,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Convert text to 𝗯𝗼𝗹𝗱 Unicode that works in bios, posts and comments.",
-      "kw": "bold text generator unicode bold font"
+      "kw": "bold text generator unicode bold font",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "bold"
+      }
     },
     {
       "slug": "italic-text-generator",
@@ -716,7 +817,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Convert text to 𝘪𝘵𝘢𝘭𝘪𝘤 Unicode for bios and social posts.",
-      "kw": "italic text generator unicode italic font"
+      "kw": "italic text generator unicode italic font",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "italic"
+      }
     },
     {
       "slug": "cursive-text-generator",
@@ -724,7 +829,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Convert text to 𝓈𝒸𝓇𝒾𝓅𝓉 cursive Unicode for names and bios.",
-      "kw": "cursive text generator script fancy handwriting"
+      "kw": "cursive text generator script fancy handwriting",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "script"
+      }
     },
     {
       "slug": "strikethrough-text",
@@ -732,7 +841,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Add s̶t̶r̶i̶k̶e̶t̶h̶r̶o̶u̶g̶h̶ to every character using combining marks.",
-      "kw": "strikethrough text strike through crossed out"
+      "kw": "strikethrough text strike through crossed out",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "strike"
+      }
     },
     {
       "slug": "upside-down-text",
@@ -740,7 +853,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Flip text upside down — ʇxǝʇ uʍop ǝpısdn — and reverse it.",
-      "kw": "upside down text flip rotated reverse"
+      "kw": "upside down text flip rotated reverse",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "upside-down"
+      }
     },
     {
       "slug": "small-caps-text",
@@ -748,7 +865,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Convert text to ꜱᴍᴀʟʟ ᴄᴀᴘꜱ Unicode for stylish headings.",
-      "kw": "small caps text generator unicode tiny caps"
+      "kw": "small caps text generator unicode tiny caps",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "smallcaps"
+      }
     },
     {
       "slug": "bubble-text",
@@ -756,7 +877,11 @@
       "cat": "text",
       "icon": "type",
       "desc": "Convert text to Ⓑⓤⓑⓑⓛⓔ circled letters for playful posts.",
-      "kw": "bubble text circled letters generator unicode"
+      "kw": "bubble text circled letters generator unicode",
+      "aliasOf": "fancy-text-generator",
+      "preset": {
+        "style": "bubble"
+      }
     },
     {
       "slug": "fancy-to-plain-text",
@@ -860,7 +985,11 @@
       "cat": "data",
       "icon": "convert",
       "desc": "Convert between comma, semicolon, tab, pipe and more delimiters safely.",
-      "kw": "csv delimiter converter semicolon tab pipe separator"
+      "kw": "csv delimiter converter semicolon tab pipe separator",
+      "aliasOf": "csv-formatter",
+      "preset": {
+        "out": "semicolon"
+      }
     },
     {
       "slug": "csv-duplicates",
@@ -900,7 +1029,11 @@
       "cat": "data",
       "icon": "table",
       "desc": "Sort by any column, filter rows by text, preview and export the result.",
-      "kw": "csv sort filter rows column order search"
+      "kw": "csv sort filter rows column order search",
+      "aliasOf": "csv-studio",
+      "preset": {
+        "mode": "sort"
+      }
     },
     {
       "slug": "csv-split-column",
@@ -924,7 +1057,11 @@
       "cat": "data",
       "icon": "convert",
       "desc": "Convert CSV to tab-separated values with quoting handled correctly.",
-      "kw": "csv to tsv tab separated convert"
+      "kw": "csv to tsv tab separated convert",
+      "aliasOf": "csv-formatter",
+      "preset": {
+        "out": "tab"
+      }
     },
     {
       "slug": "csv-validator",
@@ -980,7 +1117,11 @@
       "cat": "data",
       "icon": "braces",
       "desc": "Minify JSON and see exactly how many bytes and percent you save.",
-      "kw": "json minifier minify compress size"
+      "kw": "json minifier minify compress size",
+      "aliasOf": "json-formatter",
+      "preset": {
+        "mode": "minify"
+      }
     },
     {
       "slug": "json-path",
@@ -1004,7 +1145,11 @@
       "cat": "data",
       "icon": "braces",
       "desc": "Sort object keys alphabetically at every depth, then reformat.",
-      "kw": "json sort keys alphabetical order"
+      "kw": "json sort keys alphabetical order",
+      "aliasOf": "json-formatter",
+      "preset": {
+        "mode": "sort"
+      }
     },
     {
       "slug": "json-studio",
@@ -1044,7 +1189,11 @@
       "cat": "data",
       "icon": "braces",
       "desc": "Explore JSON as a collapsible tree — expand, collapse and inspect values.",
-      "kw": "json viewer tree explore collapse pretty"
+      "kw": "json viewer tree explore collapse pretty",
+      "aliasOf": "json-studio",
+      "preset": {
+        "mode": "tree"
+      }
     },
     {
       "slug": "mock-csv",
@@ -1052,7 +1201,11 @@
       "cat": "data",
       "icon": "table",
       "desc": "Generate realistic fake CSV data — names, emails, companies and amounts.",
-      "kw": "mock csv generator fake data test rows"
+      "kw": "mock csv generator fake data test rows",
+      "aliasOf": "mock-data-generator",
+      "preset": {
+        "format": "csv"
+      }
     },
     {
       "slug": "mock-data-generator",
@@ -1092,7 +1245,11 @@
       "cat": "data",
       "icon": "convert",
       "desc": "Convert tab-separated values to properly quoted CSV.",
-      "kw": "tsv to csv tab separated convert"
+      "kw": "tsv to csv tab separated convert",
+      "aliasOf": "csv-formatter",
+      "preset": {
+        "in": "tab"
+      }
     },
     {
       "slug": "yaml-json",
@@ -1116,7 +1273,8 @@
       "cat": "developer",
       "icon": "key",
       "desc": "Decode a JSON Web Token's header and payload, with expiry and claim checks.",
-      "kw": "jwt decoder decode token json web token claims"
+      "kw": "jwt decoder decode token json web token claims",
+      "aliasOf": "jwt-inspect"
     },
     {
       "slug": "base64-decode",
@@ -1124,7 +1282,11 @@
       "cat": "developer",
       "icon": "b64",
       "desc": "Decode Base64 back to text — standard and URL-safe alphabets, whitespace tolerant.",
-      "kw": "base64 decode decoder b64 atob"
+      "kw": "base64 decode decoder b64 atob",
+      "aliasOf": "base64",
+      "preset": {
+        "mode": "decode"
+      }
     },
     {
       "slug": "url-encoder",
@@ -1140,7 +1302,11 @@
       "cat": "developer",
       "icon": "b64",
       "desc": "Decode percent-encoded URLs and query strings back to readable text.",
-      "kw": "url decoder decode percent decodeuri"
+      "kw": "url decoder decode percent decodeuri",
+      "aliasOf": "url-encoder",
+      "preset": {
+        "mode": "decode"
+      }
     },
     {
       "slug": "html-entities",
@@ -1156,7 +1322,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Decode HTML entities — named, decimal and hex — back to plain characters.",
-      "kw": "html decode entities unescape decode"
+      "kw": "html decode entities unescape decode",
+      "aliasOf": "html-entities",
+      "preset": {
+        "mode": "decode"
+      }
     },
     {
       "slug": "hash-generator",
@@ -1196,7 +1366,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Minify SQL — strip comments and collapse whitespace into a single line.",
-      "kw": "sql minifier minify compress query"
+      "kw": "sql minifier minify compress query",
+      "aliasOf": "sql-formatter",
+      "preset": {
+        "mode": "minify"
+      }
     },
     {
       "slug": "yaml-formatter",
@@ -1284,7 +1458,11 @@
       "cat": "developer",
       "icon": "b64",
       "desc": "Decode hexadecimal back to text — spaces, 0x prefixes and newlines handled.",
-      "kw": "hex decoder decode hexadecimal text"
+      "kw": "hex decoder decode hexadecimal text",
+      "aliasOf": "hex-encoder",
+      "preset": {
+        "mode": "decode"
+      }
     },
     {
       "slug": "binary-converter",
@@ -1412,7 +1590,11 @@
       "cat": "developer",
       "icon": "swap",
       "desc": "Paste a cURL command and get equivalent fetch, Axios and HTTPie code.",
-      "kw": "curl converter to fetch axios httpie convert"
+      "kw": "curl converter to fetch axios httpie convert",
+      "aliasOf": "http-request-generator",
+      "preset": {
+        "format": "reverse"
+      }
     },
     {
       "slug": "curl-generator",
@@ -1420,7 +1602,11 @@
       "cat": "developer",
       "icon": "swap",
       "desc": "Fill in method, URL, headers and body — get a ready-to-paste cURL command.",
-      "kw": "curl generator command builder request"
+      "kw": "curl generator command builder request",
+      "aliasOf": "http-request-generator",
+      "preset": {
+        "format": "curl"
+      }
     },
     {
       "slug": "fetch-generator",
@@ -1428,7 +1614,11 @@
       "cat": "developer",
       "icon": "swap",
       "desc": "Build a JavaScript fetch() call from method, URL, headers and body.",
-      "kw": "fetch generator javascript api request code"
+      "kw": "fetch generator javascript api request code",
+      "aliasOf": "http-request-generator",
+      "preset": {
+        "format": "fetch"
+      }
     },
     {
       "slug": "axios-generator",
@@ -1436,7 +1626,11 @@
       "cat": "developer",
       "icon": "swap",
       "desc": "Build an Axios request from method, URL, headers and body.",
-      "kw": "axios generator javascript request code"
+      "kw": "axios generator javascript request code",
+      "aliasOf": "http-request-generator",
+      "preset": {
+        "format": "axios"
+      }
     },
     {
       "slug": "httpie-generator",
@@ -1444,7 +1638,11 @@
       "cat": "developer",
       "icon": "swap",
       "desc": "Build an HTTPie (http) command from method, URL, headers and body.",
-      "kw": "httpie generator http command request"
+      "kw": "httpie generator http command request",
+      "aliasOf": "http-request-generator",
+      "preset": {
+        "format": "httpie"
+      }
     },
     {
       "slug": "http-headers-reference",
@@ -1524,7 +1722,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Generate INSERT statements from pasted rows — table name and batching included.",
-      "kw": "sql insert generator statements rows data"
+      "kw": "sql insert generator statements rows data",
+      "aliasOf": "csv-to-sql",
+      "preset": {
+        "mode": "insert-only"
+      }
     },
     {
       "slug": "sql-in-clause",
@@ -1556,7 +1758,11 @@
       "cat": "developer",
       "icon": "braces",
       "desc": "Minify HTML — remove comments and collapse whitespace, keeping <pre> and scripts intact.",
-      "kw": "html minifier minify compress"
+      "kw": "html minifier minify compress",
+      "aliasOf": "html-formatter",
+      "preset": {
+        "mode": "minify"
+      }
     },
     {
       "slug": "css-formatter",
@@ -1572,7 +1778,11 @@
       "cat": "developer",
       "icon": "palette",
       "desc": "Minify CSS — strip comments and whitespace for production.",
-      "kw": "css minifier minify compress"
+      "kw": "css minifier minify compress",
+      "aliasOf": "css-formatter",
+      "preset": {
+        "mode": "minify"
+      }
     },
     {
       "slug": "html-playground",
@@ -1588,7 +1798,11 @@
       "cat": "developer",
       "icon": "palette",
       "desc": "Experiment with CSS against a demo page and see results as you type.",
-      "kw": "css playground editor preview live style"
+      "kw": "css playground editor preview live style",
+      "aliasOf": "html-playground",
+      "preset": {
+        "mode": "css"
+      }
     },
     {
       "slug": "javascript-playground",
@@ -1724,7 +1938,11 @@
       "cat": "developer",
       "icon": "resize",
       "desc": "Aspect ratio, CSS pixels and PPI from a screen's resolution and size.",
-      "kw": "viewport calculator aspect ratio ppi resolution screen"
+      "kw": "viewport calculator aspect ratio ppi resolution screen",
+      "aliasOf": "resolution-calculator",
+      "preset": {
+        "mode": "viewport"
+      }
     },
     {
       "slug": "grid-calculator",
@@ -1804,7 +2022,8 @@
       "cat": "developer",
       "icon": "key",
       "desc": "Generate 2048- or 4096-bit RSA key pairs with PEM export and fingerprint.",
-      "kw": "rsa key generator 2048 4096 pem public private"
+      "kw": "rsa key generator 2048 4096 pem public private",
+      "aliasOf": "key-pair-generator"
     },
     {
       "slug": "favicon-generator",
@@ -1876,7 +2095,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert mm, cm, metres, kilometres, inches, feet, yards, miles and light-years.",
-      "kw": "length distance metres miles inches feet kilometres"
+      "kw": "length distance metres miles inches feet kilometres",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "length"
+      }
     },
     {
       "slug": "weight-converter",
@@ -1884,7 +2107,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert grams, kilograms, tonnes, ounces, pounds, stones and carats.",
-      "kw": "weight mass kilograms pounds ounces grams stones"
+      "kw": "weight mass kilograms pounds ounces grams stones",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "weight"
+      }
     },
     {
       "slug": "temperature-converter",
@@ -1892,7 +2119,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert Celsius, Fahrenheit, Kelvin and Rankine — with the absolute-zero check built in.",
-      "kw": "temperature celsius fahrenheit kelvin rankine"
+      "kw": "temperature celsius fahrenheit kelvin rankine",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "temperature"
+      }
     },
     {
       "slug": "speed-converter",
@@ -1900,7 +2131,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert m/s, km/h, mph, knots, ft/s and Mach.",
-      "kw": "speed mph kmh knots metres per second"
+      "kw": "speed mph kmh knots metres per second",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "speed"
+      }
     },
     {
       "slug": "area-converter",
@@ -1908,7 +2143,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert square metres, hectares, acres, square feet, yards and miles.",
-      "kw": "area square metres acres hectares square feet"
+      "kw": "area square metres acres hectares square feet",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "area"
+      }
     },
     {
       "slug": "volume-converter",
@@ -1916,7 +2155,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Convert litres, millilitres, cups, pints, quarts and US & UK gallons.",
-      "kw": "volume litres gallons cups millilitres quarts"
+      "kw": "volume litres gallons cups millilitres quarts",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "volume"
+      }
     },
     {
       "slug": "bytes-converter",
@@ -1924,7 +2167,11 @@
       "cat": "utilities",
       "icon": "swap",
       "desc": "Bits, bytes and KB to PB in both decimal (SI) and binary (IEC) — plus download times.",
-      "kw": "bytes data size kb mb gb tb kib mib gib storage"
+      "kw": "bytes data size kb mb gb tb kib mib gib storage",
+      "aliasOf": "unit-converter",
+      "preset": {
+        "category": "data"
+      }
     },
     {
       "slug": "dpi-calculator",
@@ -1932,7 +2179,11 @@
       "cat": "utilities",
       "icon": "resize",
       "desc": "Print and screen density from pixels and diagonal size — PPI, print sizes and megapixels.",
-      "kw": "dpi ppi print resolution pixels inches density"
+      "kw": "dpi ppi print resolution pixels inches density",
+      "aliasOf": "resolution-calculator",
+      "preset": {
+        "mode": "dpi"
+      }
     },
     {
       "slug": "resolution-calculator",
@@ -1956,7 +2207,8 @@
       "cat": "utilities",
       "icon": "table",
       "desc": "The full calculator: memory keys, history, constants, Ans and combinatorics (nCr, nPr).",
-      "kw": "scientific calculator pro memory history ncr npr"
+      "kw": "scientific calculator pro memory history ncr npr",
+      "aliasOf": "scientific-calculator"
     },
     {
       "slug": "percentage-calculator",
@@ -1996,7 +2248,8 @@
       "cat": "utilities",
       "icon": "table",
       "desc": "Mean, median, mode, range and sum for any list of numbers.",
-      "kw": "average mean median mode numbers"
+      "kw": "average mean median mode numbers",
+      "aliasOf": "statistics-calculator"
     },
     {
       "slug": "weighted-average",
@@ -2132,7 +2385,11 @@
       "cat": "utilities",
       "icon": "table",
       "desc": "Tip, total and per-person split, with a quick table from 10% to 25%.",
-      "kw": "tip restaurant bill split gratuity"
+      "kw": "tip restaurant bill split gratuity",
+      "aliasOf": "split-bill",
+      "preset": {
+        "show": "tiptable"
+      }
     },
     {
       "slug": "split-bill",
@@ -2236,7 +2493,11 @@
       "cat": "utilities",
       "icon": "clock",
       "desc": "Days between two dates with a years-months-days breakdown, weekdays and totals.",
-      "kw": "date difference days between calendar"
+      "kw": "date difference days between calendar",
+      "aliasOf": "duration-calculator",
+      "preset": {
+        "mode": "difference"
+      }
     },
     {
       "slug": "add-days",
@@ -2316,7 +2577,11 @@
       "cat": "utilities",
       "icon": "clock",
       "desc": "A precise stopwatch with lap times and splits.",
-      "kw": "stopwatch lap timer split"
+      "kw": "stopwatch lap timer split",
+      "aliasOf": "timers",
+      "preset": {
+        "mode": "stopwatch"
+      }
     },
     {
       "slug": "timer",
@@ -2324,7 +2589,11 @@
       "cat": "utilities",
       "icon": "clock",
       "desc": "Set hours, minutes and seconds — counts down with a progress bar and beeps at zero.",
-      "kw": "timer countdown minutes alarm"
+      "kw": "timer countdown minutes alarm",
+      "aliasOf": "timers",
+      "preset": {
+        "mode": "timer"
+      }
     },
     {
       "slug": "countdown-timer",
@@ -2332,7 +2601,11 @@
       "cat": "utilities",
       "icon": "clock",
       "desc": "Live countdown to any date and time, down to the second.",
-      "kw": "countdown days until event launch"
+      "kw": "countdown days until event launch",
+      "aliasOf": "timers",
+      "preset": {
+        "mode": "countdown"
+      }
     },
     {
       "slug": "pomodoro-timer",
@@ -2340,7 +2613,11 @@
       "cat": "utilities",
       "icon": "clock",
       "desc": "Focus sprints with short and long breaks, session tracking and phase beeps.",
-      "kw": "pomodoro focus timer productivity 25 minutes"
+      "kw": "pomodoro focus timer productivity 25 minutes",
+      "aliasOf": "timers",
+      "preset": {
+        "mode": "pomodoro"
+      }
     },
     {
       "slug": "wifi-qr",
@@ -2348,7 +2625,11 @@
       "cat": "utilities",
       "icon": "qr",
       "desc": "A QR code guests scan to join your WiFi — SSID, password and security type encoded for you.",
-      "kw": "wifi qr code generator network password scan join"
+      "kw": "wifi qr code generator network password scan join",
+      "aliasOf": "qr-generator",
+      "preset": {
+        "payload": "wifi"
+      }
     },
     {
       "slug": "vcard-qr",
@@ -2356,7 +2637,11 @@
       "cat": "utilities",
       "icon": "qr",
       "desc": "Your contact card as a QR code — name, phone, email, company and address.",
-      "kw": "vcard qr contact card business card scan"
+      "kw": "vcard qr contact card business card scan",
+      "aliasOf": "qr-generator",
+      "preset": {
+        "payload": "vcard"
+      }
     },
     {
       "slug": "qr-scanner",
@@ -2380,7 +2665,11 @@
       "cat": "utilities",
       "icon": "qr",
       "desc": "EAN-13 retail barcodes with the check digit calculated and appended automatically.",
-      "kw": "ean barcode generator ean-13 retail check digit"
+      "kw": "ean barcode generator ean-13 retail check digit",
+      "aliasOf": "barcode-generator",
+      "preset": {
+        "format": "EAN-13"
+      }
     },
     {
       "slug": "upc-barcode",
@@ -2388,7 +2677,11 @@
       "cat": "utilities",
       "icon": "qr",
       "desc": "UPC-A barcodes with the check digit calculated and appended automatically.",
-      "kw": "upc barcode generator upc-a retail check digit"
+      "kw": "upc barcode generator upc-a retail check digit",
+      "aliasOf": "barcode-generator",
+      "preset": {
+        "format": "UPC-A"
+      }
     },
     {
       "slug": "random-number",
@@ -2524,7 +2817,11 @@
       "cat": "images",
       "icon": "resize",
       "desc": "Rotate by 90° steps or any angle, with flip options and a live preview.",
-      "kw": "rotate image turn angle 90 degrees flip"
+      "kw": "rotate image turn angle 90 degrees flip",
+      "aliasOf": "image-transform",
+      "preset": {
+        "mode": "rotate"
+      }
     },
     {
       "slug": "image-metadata",
@@ -2548,7 +2845,11 @@
       "cat": "images",
       "icon": "compress",
       "desc": "One-click web optimisation: cap the size, pick the smartest format and see the saving.",
-      "kw": "image optimizer optimise web compress shrink seo"
+      "kw": "image optimizer optimise web compress shrink seo",
+      "aliasOf": "image-compress",
+      "preset": {
+        "mode": "optimize"
+      }
     },
     {
       "slug": "batch-images",
@@ -2564,7 +2865,11 @@
       "cat": "images",
       "icon": "resize",
       "desc": "Resize many images to the same width, height or percentage — one ZIP download.",
-      "kw": "batch resize images bulk multiple dimensions zip"
+      "kw": "batch resize images bulk multiple dimensions zip",
+      "aliasOf": "batch-images",
+      "preset": {
+        "mode": "resize"
+      }
     },
     {
       "slug": "batch-convert",
@@ -2572,7 +2877,11 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert a batch of images to PNG, JPEG or WebP in one go, zipped.",
-      "kw": "batch convert images bulk png jpg webp zip"
+      "kw": "batch convert images bulk png jpg webp zip",
+      "aliasOf": "batch-images",
+      "preset": {
+        "mode": "convert"
+      }
     },
     {
       "slug": "batch-compress",
@@ -2580,7 +2889,11 @@
       "cat": "images",
       "icon": "compress",
       "desc": "Compress many images with one quality setting and download them all as a ZIP.",
-      "kw": "batch compress images bulk quality shrink zip"
+      "kw": "batch compress images bulk quality shrink zip",
+      "aliasOf": "batch-images",
+      "preset": {
+        "mode": "compress"
+      }
     },
     {
       "slug": "image-redact",
@@ -2636,7 +2949,8 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Extract a colour palette from any image — dominant colours with shares, ready to copy.",
-      "kw": "image palette colors extract swatches dominant scheme"
+      "kw": "image palette colors extract swatches dominant scheme",
+      "aliasOf": "color-extractor"
     },
     {
       "slug": "image-dimensions",
@@ -2644,7 +2958,11 @@
       "cat": "images",
       "icon": "resize",
       "desc": "Width, height, aspect ratio, megapixels and print sizes at 150 and 300 DPI.",
-      "kw": "image dimensions size checker width height megapixels dpi print"
+      "kw": "image dimensions size checker width height megapixels dpi print",
+      "aliasOf": "image-metadata",
+      "preset": {
+        "section": "print"
+      }
     },
     {
       "slug": "image-compare",
@@ -2692,7 +3010,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Convert to black & white with a choice of luminance mixes, plus a partial-colour slider.",
-      "kw": "grayscale black and white monochrome convert image"
+      "kw": "grayscale black and white monochrome convert image",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "grayscale"
+      }
     },
     {
       "slug": "sepia-filter",
@@ -2700,7 +3022,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Warm vintage sepia toning with adjustable strength.",
-      "kw": "sepia filter vintage brown tone old photo"
+      "kw": "sepia filter vintage brown tone old photo",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "sepia"
+      }
     },
     {
       "slug": "invert-image",
@@ -2708,7 +3034,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Invert every colour — photo negative in one click, alpha untouched.",
-      "kw": "invert colors negative image reverse"
+      "kw": "invert colors negative image reverse",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "invert"
+      }
     },
     {
       "slug": "duotone-generator",
@@ -2716,7 +3046,11 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Map shadows and highlights to two colours for a bold duotone print look.",
-      "kw": "duotone generator two color poster print spotify"
+      "kw": "duotone generator two color poster print spotify",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "duotone"
+      }
     },
     {
       "slug": "posterize-image",
@@ -2724,7 +3058,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Reduce an image to a few flat colour levels per channel — poster and screen-print looks.",
-      "kw": "posterize poster levels flat color reduce"
+      "kw": "posterize poster levels flat color reduce",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "posterize"
+      }
     },
     {
       "slug": "threshold-image",
@@ -2732,7 +3070,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Pure black & white from a threshold slider — for stencils, masks and print prep.",
-      "kw": "threshold binary black white stencil mask halftone prep"
+      "kw": "threshold binary black white stencil mask halftone prep",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "threshold"
+      }
     },
     {
       "slug": "emboss-image",
@@ -2740,7 +3082,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Embossed relief effect, as if the photo were pressed into metal or paper.",
-      "kw": "emboss relief effect 3d texture metal"
+      "kw": "emboss relief effect 3d texture metal",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "emboss"
+      }
     },
     {
       "slug": "edge-detection",
@@ -2748,7 +3094,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Sobel edge detection — outlines and structure on black, adjustable strength.",
-      "kw": "edge detection sobel outline contour filter"
+      "kw": "edge detection sobel outline contour filter",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "edge"
+      }
     },
     {
       "slug": "photo-to-sketch",
@@ -2756,7 +3106,11 @@
       "cat": "images",
       "icon": "edit",
       "desc": "Turn a photo into a pencil-sketch drawing with the classic dodge-blend technique.",
-      "kw": "photo to sketch pencil drawing convert line art"
+      "kw": "photo to sketch pencil drawing convert line art",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "sketch"
+      }
     },
     {
       "slug": "halftone-generator",
@@ -2764,7 +3118,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Newspaper-style halftone dots — dot size follows darkness, mono or colour.",
-      "kw": "halftone dots newspaper print comic effect"
+      "kw": "halftone dots newspaper print comic effect",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "halftone"
+      }
     },
     {
       "slug": "pixel-art-maker",
@@ -2772,7 +3130,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Downscale any picture into chunky pixel art, with optional palette limiting.",
-      "kw": "pixel art maker 8bit retro pixelate game sprite"
+      "kw": "pixel art maker 8bit retro pixelate game sprite",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "pixelart"
+      }
     },
     {
       "slug": "colorize-image",
@@ -2780,7 +3142,11 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Gradient-map colour onto a photo: pick shadow, midtone and highlight colours.",
-      "kw": "colorize colourise gradient map tint black white photo"
+      "kw": "colorize colourise gradient map tint black white photo",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "colorize"
+      }
     },
     {
       "slug": "vignette-effect",
@@ -2788,7 +3154,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Darken or lighten the edges to pull focus to the centre — strength and softness controls.",
-      "kw": "vignette effect darken edges focus photo"
+      "kw": "vignette effect darken edges focus photo",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "vignette"
+      }
     },
     {
       "slug": "film-grain",
@@ -2796,7 +3166,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Analogue film grain with optional warm fade and vignette for a shot-on-film feel.",
-      "kw": "film grain noise analogue vintage 35mm effect"
+      "kw": "film grain noise analogue vintage 35mm effect",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "grain"
+      }
     },
     {
       "slug": "blur-image",
@@ -2804,7 +3178,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Soften an image with an adjustable Gaussian-style blur radius.",
-      "kw": "blur image soften gaussian background"
+      "kw": "blur image soften gaussian background",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "blur"
+      }
     },
     {
       "slug": "sharpen-image",
@@ -2812,7 +3190,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Convolution sharpening with an amount control — rescue soft photos and scans.",
-      "kw": "sharpen image unsharp detail crisp enhance"
+      "kw": "sharpen image unsharp detail crisp enhance",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "sharpen"
+      }
     },
     {
       "slug": "gamma-correction",
@@ -2820,7 +3202,11 @@
       "cat": "images",
       "icon": "sliders",
       "desc": "Brighten shadows or tame highlights with a true gamma curve, 0.2 – 3.0.",
-      "kw": "gamma correction brightness curve exposure midtones"
+      "kw": "gamma correction brightness curve exposure midtones",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "gamma"
+      }
     },
     {
       "slug": "hue-shift",
@@ -2828,7 +3214,11 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Rotate every hue in the image — recolour a photo in one slider.",
-      "kw": "hue shift rotate color recolour rainbow"
+      "kw": "hue shift rotate color recolour rainbow",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "hue"
+      }
     },
     {
       "slug": "solarize-image",
@@ -2836,7 +3226,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "The darkroom Sabattier effect: tones above the threshold flip to their negative.",
-      "kw": "solarize sabattier effect invert threshold psychedelic"
+      "kw": "solarize sabattier effect invert threshold psychedelic",
+      "aliasOf": "image-effects",
+      "preset": {
+        "effect": "solarize"
+      }
     },
     {
       "slug": "image-color-blindness",
@@ -2844,7 +3238,8 @@
       "cat": "images",
       "icon": "check",
       "desc": "See your image as people with colour-vision deficiency see it — 8 simulation types.",
-      "kw": "color blindness simulator colour vision deuteranopia protanopia accessibility"
+      "kw": "color blindness simulator colour vision deuteranopia protanopia accessibility",
+      "aliasOf": "color-blindness-simulator"
     },
     {
       "slug": "image-viewer",
@@ -2868,7 +3263,11 @@
       "cat": "images",
       "icon": "swap",
       "desc": "Mirror an image horizontally, vertically or both — instant preview.",
-      "kw": "flip mirror image horizontal vertical reflect"
+      "kw": "flip mirror image horizontal vertical reflect",
+      "aliasOf": "image-transform",
+      "preset": {
+        "mode": "flip"
+      }
     },
     {
       "slug": "batch-rotate",
@@ -2908,7 +3307,11 @@
       "cat": "images",
       "icon": "crop",
       "desc": "Crop to a perfect circle or ellipse — profile pictures with transparent corners.",
-      "kw": "circle crop round avatar profile picture ellipse"
+      "kw": "circle crop round avatar profile picture ellipse",
+      "aliasOf": "profile-picture-maker",
+      "preset": {
+        "shape": "circle"
+      }
     },
     {
       "slug": "screenshot-stitch-vertical",
@@ -2916,7 +3319,11 @@
       "cat": "images",
       "icon": "merge",
       "desc": "Stack screenshots top to bottom into one tall image — long-page captures made whole.",
-      "kw": "stitch screenshots vertical combine tall scrolling capture"
+      "kw": "stitch screenshots vertical combine tall scrolling capture",
+      "aliasOf": "image-combine",
+      "preset": {
+        "layout": "vertical"
+      }
     },
     {
       "slug": "screenshot-stitch-horizontal",
@@ -2924,7 +3331,11 @@
       "cat": "images",
       "icon": "merge",
       "desc": "Join screenshots left to right into one wide image, aligned and evenly scaled.",
-      "kw": "stitch screenshots horizontal side by side combine wide"
+      "kw": "stitch screenshots horizontal side by side combine wide",
+      "aliasOf": "image-combine",
+      "preset": {
+        "layout": "horizontal"
+      }
     },
     {
       "slug": "browser-mockup",
@@ -2932,7 +3343,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Frame a screenshot in a clean browser window with your own URL in the address bar.",
-      "kw": "browser mockup window frame screenshot chrome safari"
+      "kw": "browser mockup window frame screenshot chrome safari",
+      "aliasOf": "screenshot-mockup",
+      "preset": {
+        "frame": "browser"
+      }
     },
     {
       "slug": "macos-window-frame",
@@ -2940,7 +3355,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Put a screenshot in a macOS window — traffic-light buttons and your title.",
-      "kw": "macos window frame screenshot apple traffic lights"
+      "kw": "macos window frame screenshot apple traffic lights",
+      "aliasOf": "screenshot-mockup",
+      "preset": {
+        "frame": "macos"
+      }
     },
     {
       "slug": "windows-window-frame",
@@ -2948,7 +3367,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Put a screenshot in a Windows window — title bar with minimise, maximise and close.",
-      "kw": "windows window frame screenshot title bar microsoft"
+      "kw": "windows window frame screenshot title bar microsoft",
+      "aliasOf": "screenshot-mockup",
+      "preset": {
+        "frame": "windows"
+      }
     },
     {
       "slug": "phone-mockup",
@@ -2956,7 +3379,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Drop a screenshot into a phone frame with a notch — app-store ready.",
-      "kw": "phone mockup iphone android frame device screenshot"
+      "kw": "phone mockup iphone android frame device screenshot",
+      "aliasOf": "screenshot-mockup",
+      "preset": {
+        "frame": "phone"
+      }
     },
     {
       "slug": "laptop-mockup",
@@ -2964,7 +3391,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Frame a screenshot in a laptop — screen, bezel and base drawn for you.",
-      "kw": "laptop mockup macbook frame device screenshot"
+      "kw": "laptop mockup macbook frame device screenshot",
+      "aliasOf": "screenshot-mockup",
+      "preset": {
+        "frame": "laptop"
+      }
     },
     {
       "slug": "jpg-to-png",
@@ -2972,7 +3403,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert JPEG photos to lossless PNG, full size, one click.",
-      "kw": "jpg to png jpeg convert lossless"
+      "kw": "jpg to png jpeg convert lossless",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "jpg",
+        "to": "png"
+      }
     },
     {
       "slug": "png-to-jpg",
@@ -2980,7 +3416,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert PNG to JPEG with a quality slider and background for transparency.",
-      "kw": "png to jpg jpeg convert quality background"
+      "kw": "png to jpg jpeg convert quality background",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "png",
+        "to": "jpg"
+      }
     },
     {
       "slug": "jpg-to-webp",
@@ -2988,7 +3429,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert JPEG to WebP — typically 25–35% smaller at the same quality.",
-      "kw": "jpg to webp jpeg convert smaller web"
+      "kw": "jpg to webp jpeg convert smaller web",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "jpg",
+        "to": "webp"
+      }
     },
     {
       "slug": "png-to-webp",
@@ -2996,7 +3442,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert PNG to WebP, keeping transparency, at the quality you choose.",
-      "kw": "png to webp convert transparency smaller"
+      "kw": "png to webp convert transparency smaller",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "png",
+        "to": "webp"
+      }
     },
     {
       "slug": "webp-to-jpg",
@@ -3004,7 +3455,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert WebP back to universally-supported JPEG.",
-      "kw": "webp to jpg jpeg convert compatibility"
+      "kw": "webp to jpg jpeg convert compatibility",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "webp",
+        "to": "jpg"
+      }
     },
     {
       "slug": "webp-to-png",
@@ -3012,7 +3468,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert WebP to lossless PNG with transparency intact.",
-      "kw": "webp to png convert lossless transparency"
+      "kw": "webp to png convert lossless transparency",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "webp",
+        "to": "png"
+      }
     },
     {
       "slug": "avif-to-jpg",
@@ -3020,7 +3481,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert AVIF photos to JPEG so every app can open them.",
-      "kw": "avif to jpg jpeg convert heif modern"
+      "kw": "avif to jpg jpeg convert heif modern",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "avif",
+        "to": "jpg"
+      }
     },
     {
       "slug": "avif-to-png",
@@ -3028,7 +3494,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert AVIF to lossless PNG with transparency intact.",
-      "kw": "avif to png convert lossless modern"
+      "kw": "avif to png convert lossless modern",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "avif",
+        "to": "png"
+      }
     },
     {
       "slug": "bmp-to-png",
@@ -3036,7 +3507,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert old-school BMP bitmaps to compact PNG.",
-      "kw": "bmp to png bitmap convert windows"
+      "kw": "bmp to png bitmap convert windows",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "bmp",
+        "to": "png"
+      }
     },
     {
       "slug": "gif-to-png",
@@ -3044,7 +3520,12 @@
       "cat": "images",
       "icon": "convert",
       "desc": "Convert a GIF to PNG — the first frame, lossless, with transparency.",
-      "kw": "gif to png convert first frame still"
+      "kw": "gif to png convert first frame still",
+      "aliasOf": "image-convert",
+      "preset": {
+        "from": "gif",
+        "to": "png"
+      }
     },
     {
       "slug": "gif-maker",
@@ -3060,7 +3541,11 @@
       "cat": "images",
       "icon": "type",
       "desc": "Turn a letter or emoji into a favicon — PNG sizes plus a real favicon.ico.",
-      "kw": "text favicon emoji letter icon generator ico"
+      "kw": "text favicon emoji letter icon generator ico",
+      "aliasOf": "favicon-generator",
+      "preset": {
+        "mode": "text"
+      }
     },
     {
       "slug": "image-to-ico",
@@ -3084,7 +3569,11 @@
       "cat": "images",
       "icon": "image",
       "desc": "Make white transparent with a tolerance slider — product shots and logos in seconds.",
-      "kw": "remove white background transparent logo product tolerance"
+      "kw": "remove white background transparent logo product tolerance",
+      "aliasOf": "green-screen-remover",
+      "preset": {
+        "color": "white"
+      }
     },
     {
       "slug": "signature-extractor",
@@ -3108,7 +3597,11 @@
       "cat": "images",
       "icon": "type",
       "desc": "Top and bottom Impact text with the classic outline — sized to your image.",
-      "kw": "meme generator top bottom text impact funny caption"
+      "kw": "meme generator top bottom text impact funny caption",
+      "aliasOf": "add-text-to-image",
+      "preset": {
+        "preset": "meme"
+      }
     },
     {
       "slug": "add-caption",
@@ -3164,7 +3657,11 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Design gradient backgrounds at any size and download the PNG — CSS included.",
-      "kw": "background generator gradient wallpaper header hero css"
+      "kw": "background generator gradient wallpaper header hero css",
+      "aliasOf": "gradient-generator",
+      "preset": {
+        "mode": "png"
+      }
     },
     {
       "slug": "mesh-gradient-generator",
@@ -3196,7 +3693,11 @@
       "cat": "images",
       "icon": "palette",
       "desc": "Pure-CSS background patterns with copy-paste code and a PNG export to match.",
-      "kw": "css pattern generator background code gradients seamless"
+      "kw": "css pattern generator background code gradients seamless",
+      "aliasOf": "pattern-generator",
+      "preset": {
+        "output": "css"
+      }
     },
     {
       "slug": "gif-frames",
@@ -3236,7 +3737,11 @@
       "cat": "pdf",
       "icon": "split",
       "desc": "Pull chosen pages out of a PDF into a new, smaller PDF — in the order you list them.",
-      "kw": "extract pages pdf pull out range"
+      "kw": "extract pages pdf pull out range",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "extract"
+      }
     },
     {
       "slug": "pdf-delete-pages",
@@ -3244,7 +3749,11 @@
       "cat": "pdf",
       "icon": "split",
       "desc": "Remove pages by tapping them or by range, then download the trimmed PDF.",
-      "kw": "delete remove pages pdf trim"
+      "kw": "delete remove pages pdf trim",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "delete"
+      }
     },
     {
       "slug": "pdf-reorder",
@@ -3260,7 +3769,11 @@
       "cat": "pdf",
       "icon": "convert",
       "desc": "Rotate all pages — or just the ones you pick — by 90°, 180° or 270° and save.",
-      "kw": "rotate pdf pages turn sideways orientation"
+      "kw": "rotate pdf pages turn sideways orientation",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "rotate"
+      }
     },
     {
       "slug": "pdf-duplicate",
@@ -3268,7 +3781,11 @@
       "cat": "pdf",
       "icon": "merge",
       "desc": "Repeat every page, or copy one page several times, to build handouts and packs.",
-      "kw": "duplicate copy repeat pages pdf"
+      "kw": "duplicate copy repeat pages pdf",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "duplicate"
+      }
     },
     {
       "slug": "pdf-reverse",
@@ -3276,7 +3793,11 @@
       "cat": "pdf",
       "icon": "swap",
       "desc": "Flip the page order end-to-end — handy for back-to-front scans.",
-      "kw": "reverse pages pdf flip order back to front"
+      "kw": "reverse pages pdf flip order back to front",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "reverse"
+      }
     },
     {
       "slug": "pdf-organizer",
@@ -3284,7 +3805,11 @@
       "cat": "pdf",
       "icon": "pdf",
       "desc": "See every page as a thumbnail, then move, rotate or drop pages visually.",
-      "kw": "organize organizer pdf thumbnails arrange pages"
+      "kw": "organize organizer pdf thumbnails arrange pages",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "organize"
+      }
     },
     {
       "slug": "pdf-annotate",
@@ -3308,7 +3833,8 @@
       "cat": "pdf",
       "icon": "check",
       "desc": "Everything about a PDF: metadata, version, page count, sizes, encryption and more.",
-      "kw": "pdf inspector info metadata properties details"
+      "kw": "pdf inspector info metadata properties details",
+      "aliasOf": "pdf-structure"
     },
     {
       "slug": "pdf-remove-metadata",
@@ -3332,7 +3858,11 @@
       "cat": "pdf",
       "icon": "pdf",
       "desc": "Stamp text across every page — centred, diagonal or tiled — with size, colour and opacity.",
-      "kw": "watermark pdf stamp draft confidential diagonal"
+      "kw": "watermark pdf stamp draft confidential diagonal",
+      "aliasOf": "pdf-stamp",
+      "preset": {
+        "stamp": "watermark"
+      }
     },
     {
       "slug": "pdf-page-numbers",
@@ -3340,7 +3870,11 @@
       "cat": "pdf",
       "icon": "type",
       "desc": "Add page numbers in the format and corner you choose, with a skip-first-page option.",
-      "kw": "page numbers pdf numbering footer page x of y"
+      "kw": "page numbers pdf numbering footer page x of y",
+      "aliasOf": "pdf-stamp",
+      "preset": {
+        "stamp": "pagenumbers"
+      }
     },
     {
       "slug": "pdf-screenshot",
@@ -3380,7 +3914,11 @@
       "cat": "pdf",
       "icon": "type",
       "desc": "Stamp a header and footer on every page, with {page}, {total} and {date} placeholders.",
-      "kw": "header footer pdf stamp every page running"
+      "kw": "header footer pdf stamp every page running",
+      "aliasOf": "pdf-stamp",
+      "preset": {
+        "stamp": "headerfooter"
+      }
     },
     {
       "slug": "pdf-add-date",
@@ -3388,7 +3926,11 @@
       "cat": "pdf",
       "icon": "clock",
       "desc": "Stamp today's date — or any date, in your format — onto the pages you choose.",
-      "kw": "add date stamp pdf dated today"
+      "kw": "add date stamp pdf dated today",
+      "aliasOf": "pdf-stamp",
+      "preset": {
+        "stamp": "date"
+      }
     },
     {
       "slug": "pdf-bates",
@@ -3396,7 +3938,11 @@
       "cat": "pdf",
       "icon": "type",
       "desc": "Sequential Bates stamps for legal documents: prefix, padded numbers, any corner.",
-      "kw": "bates numbering stamp legal sequential pdf"
+      "kw": "bates numbering stamp legal sequential pdf",
+      "aliasOf": "pdf-stamp",
+      "preset": {
+        "stamp": "bates"
+      }
     },
     {
       "slug": "pdf-flatten",
@@ -3428,7 +3974,11 @@
       "cat": "pdf",
       "icon": "resize",
       "desc": "Every page's width and height in points, millimetres and inches — with size names like A4.",
-      "kw": "page dimensions size width height pdf a4 letter"
+      "kw": "page dimensions size width height pdf a4 letter",
+      "aliasOf": "pdf-structure",
+      "preset": {
+        "focus": "dimensions"
+      }
     },
     {
       "slug": "pdf-version",
@@ -3436,7 +3986,11 @@
       "cat": "pdf",
       "icon": "pdf",
       "desc": "See a PDF's version (1.4–2.0) and re-stamp it to another version for older readers.",
-      "kw": "pdf version 1.4 1.7 2.0 compatibility header"
+      "kw": "pdf version 1.4 1.7 2.0 compatibility header",
+      "aliasOf": "pdf-structure",
+      "preset": {
+        "focus": "version"
+      }
     },
     {
       "slug": "pdf-fonts",
@@ -3492,7 +4046,11 @@
       "cat": "pdf",
       "icon": "convert",
       "desc": "Convert a PDF's text layer into clean, semantic HTML you can preview, copy or download.",
-      "kw": "pdf to html convert web page markup"
+      "kw": "pdf to html convert web page markup",
+      "aliasOf": "pdf-to-text",
+      "preset": {
+        "format": "html"
+      }
     },
     {
       "slug": "pdf-presentation",
@@ -3508,7 +4066,11 @@
       "cat": "pdf",
       "icon": "image",
       "desc": "Render every page to a JPG — one file, or a ZIP when there are several pages.",
-      "kw": "pdf to jpg jpeg convert pages image"
+      "kw": "pdf to jpg jpeg convert pages image",
+      "aliasOf": "pdf-to-images",
+      "preset": {
+        "format": "jpg"
+      }
     },
     {
       "slug": "pdf-to-png",
@@ -3516,7 +4078,11 @@
       "cat": "pdf",
       "icon": "image",
       "desc": "Render every page to a lossless PNG — one file, or a ZIP for multi-page PDFs.",
-      "kw": "pdf to png convert pages image lossless"
+      "kw": "pdf to png convert pages image lossless",
+      "aliasOf": "pdf-to-images",
+      "preset": {
+        "format": "png"
+      }
     },
     {
       "slug": "pdf-to-webp",
@@ -3524,7 +4090,11 @@
       "cat": "pdf",
       "icon": "image",
       "desc": "Render every page to a compact WebP image, with a quality slider.",
-      "kw": "pdf to webp convert pages image small"
+      "kw": "pdf to webp convert pages image small",
+      "aliasOf": "pdf-to-images",
+      "preset": {
+        "format": "webp"
+      }
     },
     {
       "slug": "pdf-extract-odd-even",
@@ -3532,7 +4102,11 @@
       "cat": "pdf",
       "icon": "split",
       "desc": "Pull just the odd pages or just the even pages — made for single-sided scans.",
-      "kw": "odd even pages extract pdf duplex scan"
+      "kw": "odd even pages extract pdf duplex scan",
+      "aliasOf": "pdf-studio",
+      "preset": {
+        "action": "odd-even"
+      }
     },
     {
       "slug": "pdf-unlock",
@@ -3548,7 +4122,12 @@
       "cat": "pdf",
       "icon": "key",
       "desc": "Password-protect a PDF with AES-256 encryption as a .enc file only Decrypt File can open.",
-      "kw": "protect pdf password encrypt lock secure"
+      "kw": "protect pdf password encrypt lock secure",
+      "aliasOf": "encrypt-file",
+      "preset": {
+        "mode": "encrypt",
+        "preset": "pdf"
+      }
     },
     {
       "slug": "pdf-change-password",
@@ -3556,7 +4135,11 @@
       "cat": "pdf",
       "icon": "key",
       "desc": "Change the password on a Toolnest-protected PDF (.enc) — old password in, new one out.",
-      "kw": "change password pdf protected enc re-encrypt"
+      "kw": "change password pdf protected enc re-encrypt",
+      "aliasOf": "decrypt-file",
+      "preset": {
+        "mode": "change-password"
+      }
     },
     {
       "slug": "pdf-restrict",
@@ -3564,7 +4147,13 @@
       "cat": "pdf",
       "icon": "key",
       "desc": "Wrap a PDF in an encrypted file that records your printing / copying / editing choices.",
-      "kw": "restrict pdf permissions printing copying editing"
+      "kw": "restrict pdf permissions printing copying editing",
+      "aliasOf": "encrypt-file",
+      "preset": {
+        "mode": "encrypt",
+        "preset": "pdf",
+        "permissions": true
+      }
     },
     {
       "slug": "pdf-n-up",
@@ -3588,7 +4177,11 @@
       "cat": "pdf",
       "icon": "crop",
       "desc": "Trim margins from every page — in points or millimetres — with presets.",
-      "kw": "crop pdf trim margins cut borders"
+      "kw": "crop pdf trim margins cut borders",
+      "aliasOf": "pdf-page-size",
+      "preset": {
+        "mode": "crop"
+      }
     },
     {
       "slug": "pdf-resize",
@@ -3596,7 +4189,11 @@
       "cat": "pdf",
       "icon": "resize",
       "desc": "Re-size every page to A4, Letter, A5 or a custom size, content scaled to fit.",
-      "kw": "resize pdf pages a4 letter scale size"
+      "kw": "resize pdf pages a4 letter scale size",
+      "aliasOf": "pdf-page-size",
+      "preset": {
+        "mode": "resize"
+      }
     },
     {
       "slug": "pdf-margins",
@@ -3604,7 +4201,11 @@
       "cat": "pdf",
       "icon": "resize",
       "desc": "Add breathing room: grow every page by a margin on each side for print or binding.",
-      "kw": "pdf margins add padding border grow page"
+      "kw": "pdf margins add padding border grow page",
+      "aliasOf": "pdf-page-size",
+      "preset": {
+        "mode": "margins"
+      }
     },
     {
       "slug": "pdf-interleave",
@@ -3676,7 +4277,11 @@
       "cat": "files",
       "icon": "check",
       "desc": "Detect a file's real type from its magic bytes — not its extension — for 25+ formats.",
-      "kw": "file type detector magic bytes extension real format"
+      "kw": "file type detector magic bytes extension real format",
+      "aliasOf": "file-inspector",
+      "preset": {
+        "mode": "multi"
+      }
     },
     {
       "slug": "folder-inspector",
@@ -3684,7 +4289,11 @@
       "cat": "files",
       "icon": "table",
       "desc": "Point at a whole folder: file count, total size, types, biggest files and depth.",
-      "kw": "folder inspector directory analyze contents size"
+      "kw": "folder inspector directory analyze contents size",
+      "aliasOf": "file-size-analyzer",
+      "preset": {
+        "input": "folder"
+      }
     },
     {
       "slug": "zip-browser",
@@ -3692,7 +4301,11 @@
       "cat": "files",
       "icon": "zip",
       "desc": "Open a ZIP and browse what's inside — preview text files and download single entries.",
-      "kw": "zip browser open view contents extract list"
+      "kw": "zip browser open view contents extract list",
+      "aliasOf": "zip-tool",
+      "preset": {
+        "tab": "browse"
+      }
     },
     {
       "slug": "zip-tool",
@@ -3780,7 +4393,11 @@
       "cat": "design",
       "icon": "check",
       "desc": "Inspect an SVG: viewBox, dimensions, element counts and a structured summary.",
-      "kw": "svg inspector viewbox elements analyze info"
+      "kw": "svg inspector viewbox elements analyze info",
+      "aliasOf": "svg-tools",
+      "preset": {
+        "tab": "stats"
+      }
     },
     {
       "slug": "spacing-calculator",
@@ -3844,7 +4461,11 @@
       "cat": "design",
       "icon": "palette",
       "desc": "Grain and noise backgrounds from inline SVG turbulence — copy the CSS or download a tile.",
-      "kw": "noise generator css grain texture svg turbulence background"
+      "kw": "noise generator css grain texture svg turbulence background",
+      "aliasOf": "noise-texture-generator",
+      "preset": {
+        "output": "css"
+      }
     },
     {
       "slug": "responsive-font-calculator",
@@ -3884,7 +4505,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "A simple itemised bill with tax and totals, ready to download and send.",
-      "kw": "bill generator itemised create printable"
+      "kw": "bill generator itemised create printable",
+      "aliasOf": "invoice-generator",
+      "preset": {
+        "doc": "bill"
+      }
     },
     {
       "slug": "expense-report",
@@ -3916,7 +4541,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Price from cost and markup %, or work backwards from a selling price.",
-      "kw": "markup calculator price cost percent selling"
+      "kw": "markup calculator price cost percent selling",
+      "aliasOf": "profit-margin",
+      "preset": {
+        "mode": "markup"
+      }
     },
     {
       "slug": "break-even-calculator",
@@ -3948,7 +4577,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Return on ad spend from revenue and ad cost, with break-even ROAS.",
-      "kw": "roas return on ad spend calculator marketing ads"
+      "kw": "roas return on ad spend calculator marketing ads",
+      "aliasOf": "marketing-rates",
+      "preset": {
+        "metric": "roas"
+      }
     },
     {
       "slug": "conversion-rate",
@@ -3956,7 +4589,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Conversion rate from visitors and conversions, plus the conversions needed for a target rate.",
-      "kw": "conversion rate calculator percent visitors conversions cro"
+      "kw": "conversion rate calculator percent visitors conversions cro",
+      "aliasOf": "marketing-rates",
+      "preset": {
+        "metric": "conversion"
+      }
     },
     {
       "slug": "ctr-calculator",
@@ -3964,7 +4601,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Click-through rate from impressions and clicks, and clicks needed for a target CTR.",
-      "kw": "ctr click through rate calculator impressions clicks ads"
+      "kw": "ctr click through rate calculator impressions clicks ads",
+      "aliasOf": "marketing-rates",
+      "preset": {
+        "metric": "ctr"
+      }
     },
     {
       "slug": "cpm-calculator",
@@ -3972,7 +4613,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Cost per thousand impressions — solve for CPM, cost or impressions.",
-      "kw": "cpm calculator cost per mille thousand impressions ads"
+      "kw": "cpm calculator cost per mille thousand impressions ads",
+      "aliasOf": "marketing-rates",
+      "preset": {
+        "metric": "cpm"
+      }
     },
     {
       "slug": "cpc-calculator",
@@ -3980,7 +4625,11 @@
       "cat": "business",
       "icon": "table",
       "desc": "Cost per click from spend and clicks, with budget-to-clicks projections.",
-      "kw": "cpc cost per click calculator ppc ads budget"
+      "kw": "cpc cost per click calculator ppc ads budget",
+      "aliasOf": "marketing-rates",
+      "preset": {
+        "metric": "cpc"
+      }
     },
     {
       "slug": "invoice-hours",
@@ -4028,7 +4677,11 @@
       "cat": "social",
       "icon": "resize",
       "desc": "Resize and crop one image to every major platform size, one download per size.",
-      "kw": "social image resizer resize crop platforms sizes"
+      "kw": "social image resizer resize crop platforms sizes",
+      "aliasOf": "image-resize",
+      "preset": {
+        "preset": "social"
+      }
     },
     {
       "slug": "instagram-post-image",
@@ -4036,7 +4689,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A perfect 1080×1080 (or 1080×1350 portrait) Instagram post from your photo and headline.",
-      "kw": "instagram post image 1080 square portrait maker"
+      "kw": "instagram post image 1080 square portrait maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "instagram-post"
+      }
     },
     {
       "slug": "instagram-story-image",
@@ -4044,7 +4701,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A full-screen 1080×1920 story image with safe-area-aware headline placement.",
-      "kw": "instagram story image 1080x1920 vertical maker"
+      "kw": "instagram story image 1080x1920 vertical maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "instagram-story"
+      }
     },
     {
       "slug": "x-post-image",
@@ -4052,7 +4713,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A 1600×900 image sized for X (Twitter) posts, with headline overlay.",
-      "kw": "x twitter post image 1600x900 maker"
+      "kw": "x twitter post image 1600x900 maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "x-post"
+      }
     },
     {
       "slug": "x-header-image",
@@ -4060,7 +4725,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A 1500×500 X (Twitter) header / banner with your image and text, profile-safe.",
-      "kw": "x twitter header banner 1500x500 maker"
+      "kw": "x twitter header banner 1500x500 maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "x-header"
+      }
     },
     {
       "slug": "linkedin-post-image",
@@ -4068,7 +4737,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A 1200×627 LinkedIn post image from your photo and headline.",
-      "kw": "linkedin post image 1200x627 maker"
+      "kw": "linkedin post image 1200x627 maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "linkedin-post"
+      }
     },
     {
       "slug": "linkedin-banner-image",
@@ -4076,7 +4749,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A 1584×396 LinkedIn profile banner with headline and background image.",
-      "kw": "linkedin banner cover 1584x396 profile maker"
+      "kw": "linkedin banner cover 1584x396 profile maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "linkedin-banner"
+      }
     },
     {
       "slug": "youtube-thumbnail-image",
@@ -4084,7 +4761,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A bold 1280×720 thumbnail: photo, big headline text and high-contrast styling.",
-      "kw": "youtube thumbnail maker 1280x720 video click"
+      "kw": "youtube thumbnail maker 1280x720 video click",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "youtube-thumbnail"
+      }
     },
     {
       "slug": "youtube-banner-image",
@@ -4092,7 +4773,11 @@
       "cat": "social",
       "icon": "image",
       "desc": "A 2560×1440 YouTube channel banner with a TV-safe centre composition.",
-      "kw": "youtube banner channel art 2560x1440 maker"
+      "kw": "youtube banner channel art 2560x1440 maker",
+      "aliasOf": "social-image-maker",
+      "preset": {
+        "size": "youtube-banner"
+      }
     },
     {
       "slug": "profile-picture-maker",
@@ -4124,7 +4809,11 @@
       "cat": "social",
       "icon": "edit",
       "desc": "Add clean paragraph breaks that survive Instagram and LinkedIn — no dot-hacks needed.",
-      "kw": "line break formatter instagram paragraphs blank lines"
+      "kw": "line break formatter instagram paragraphs blank lines",
+      "aliasOf": "caption-formatter",
+      "preset": {
+        "mode": "linebreaks"
+      }
     },
     {
       "slug": "hashtag-formatter",
@@ -4164,7 +4853,11 @@
       "cat": "security",
       "icon": "braces",
       "desc": "Crypto-random hex strings at 32–512 bits, with spacing, case and 0x prefix options.",
-      "kw": "random hex generator hexadecimal token bytes"
+      "kw": "random hex generator hexadecimal token bytes",
+      "aliasOf": "secret-generator",
+      "preset": {
+        "format": "hex"
+      }
     },
     {
       "slug": "random-base64",
@@ -4172,7 +4865,11 @@
       "cat": "security",
       "icon": "braces",
       "desc": "Crypto-random Base64 tokens — standard, URL-safe or unpadded — for secrets and IDs.",
-      "kw": "random base64 generator token secret url safe"
+      "kw": "random base64 generator token secret url safe",
+      "aliasOf": "secret-generator",
+      "preset": {
+        "format": "base64"
+      }
     },
     {
       "slug": "jwt-inspect",
@@ -4188,7 +4885,11 @@
       "cat": "security",
       "icon": "check",
       "desc": "See exactly what a photo reveals: camera, settings, timestamps and embedded GPS.",
-      "kw": "exif viewer metadata photo gps camera privacy"
+      "kw": "exif viewer metadata photo gps camera privacy",
+      "aliasOf": "image-metadata",
+      "preset": {
+        "section": "exif"
+      }
     },
     {
       "slug": "exif-remover",
@@ -4196,7 +4897,11 @@
       "cat": "security",
       "icon": "check",
       "desc": "Strip EXIF, GPS and comments from JPEG, PNG and GIF at byte level — pixels untouched.",
-      "kw": "exif remover strip metadata gps privacy jpeg png"
+      "kw": "exif remover strip metadata gps privacy jpeg png",
+      "aliasOf": "remove-metadata",
+      "preset": {
+        "mode": "byte"
+      }
     },
     {
       "slug": "audio-inspector",
@@ -4372,7 +5077,11 @@
       "cat": "media",
       "icon": "image",
       "desc": "A timestamped contact sheet of frames from across your video, as one PNG.",
-      "kw": "video thumbnails contact sheet grid preview frames"
+      "kw": "video thumbnails contact sheet grid preview frames",
+      "aliasOf": "video-frames",
+      "preset": {
+        "mode": "contact"
+      }
     },
     {
       "slug": "video-to-gif",
@@ -4388,7 +5097,12 @@
       "cat": "media",
       "icon": "image",
       "desc": "Photos to animated GIF, with fit / fill framing and a ping-pong loop option.",
-      "kw": "gif maker media animation photos images loop ping pong"
+      "kw": "gif maker media animation photos images loop ping pong",
+      "aliasOf": "gif-maker",
+      "preset": {
+        "fit": "cover",
+        "pingpong": true
+      }
     },
     {
       "slug": "video-trim",
@@ -4477,6 +5191,70 @@
       "icon": "sliders",
       "desc": "Record your voice with a live level meter and download it — nothing is uploaded.",
       "kw": "voice recorder microphone record audio memo"
+    },
+    {
+      "slug": "pdf-stamp",
+      "name": "PDF Stamp",
+      "cat": "pdf",
+      "icon": "pdf",
+      "desc": "Stamp PDFs with custom text, page numbers, headers, footers, dates or Bates numbers.",
+      "kw": "pdf stamp watermark page numbers header footer bates date"
+    },
+    {
+      "slug": "pdf-page-size",
+      "name": "PDF Page Size",
+      "cat": "pdf",
+      "icon": "pdf",
+      "desc": "Crop, resize or add margins to PDF pages — standard sizes or custom dimensions.",
+      "kw": "pdf crop resize margins page size a4 letter"
+    },
+    {
+      "slug": "screenshot-mockup",
+      "name": "Screenshot Mockup",
+      "cat": "images",
+      "icon": "image",
+      "desc": "Frame a screenshot in a browser, macOS, Windows, phone or laptop mockup.",
+      "kw": "screenshot mockup frame browser macos windows phone laptop"
+    },
+    {
+      "slug": "extract-text",
+      "name": "Extract from Text",
+      "cat": "text",
+      "icon": "b64",
+      "desc": "Pull URLs, emails, hashtags, mentions, numbers or phone numbers out of any text.",
+      "kw": "extract urls emails hashtags mentions numbers phone text"
+    },
+    {
+      "slug": "http-request-generator",
+      "name": "HTTP Request Code Generator",
+      "cat": "developer",
+      "icon": "swap",
+      "desc": "Build cURL, fetch, Axios or HTTPie requests — or convert cURL back to code.",
+      "kw": "http curl fetch axios httpie request generator code"
+    },
+    {
+      "slug": "repetition-finder",
+      "name": "Repetition Finder",
+      "cat": "text",
+      "icon": "check",
+      "desc": "Find repeated words and phrases (1–4 word n-grams) with frequencies.",
+      "kw": "repetition repeated words phrases finder ngram duplicate"
+    },
+    {
+      "slug": "timers",
+      "name": "Timers",
+      "cat": "utilities",
+      "icon": "clock",
+      "desc": "Stopwatch, timer, countdown and Pomodoro — four timers in one tool.",
+      "kw": "timer stopwatch countdown pomodoro focus time"
+    },
+    {
+      "slug": "marketing-rates",
+      "name": "Marketing Rates",
+      "cat": "business",
+      "icon": "sliders",
+      "desc": "Conversion rate, CTR, CPM, CPC and ROAS — pick a metric and compute it.",
+      "kw": "marketing conversion rate ctr cpm cpc roas calculator"
     }
   ],
   "directory": [
@@ -5398,6 +6176,18 @@
     ],
     [
       "pdf-interleave",
+      [
+        "pdf"
+      ]
+    ],
+    [
+      "pdf-stamp",
+      [
+        "pdf"
+      ]
+    ],
+    [
+      "pdf-page-size",
       [
         "pdf"
       ]
@@ -7394,6 +8184,18 @@
       ]
     ],
     [
+      "extract-text",
+      [
+        "text"
+      ]
+    ],
+    [
+      "repetition-finder",
+      [
+        "text"
+      ]
+    ],
+    [
       "totp-generator",
       [
         "developer",
@@ -7553,6 +8355,12 @@
       [
         "images",
         "media"
+      ]
+    ],
+    [
+      "screenshot-mockup",
+      [
+        "images"
       ]
     ],
     [
@@ -7801,10 +8609,22 @@
       ]
     ],
     [
+      "marketing-rates",
+      [
+        "business"
+      ]
+    ],
+    [
       "freelance-rate-calculator",
       [
         "utilities",
         "business"
+      ]
+    ],
+    [
+      "timers",
+      [
+        "utilities"
       ]
     ],
     [
@@ -7872,6 +8692,12 @@
       [
         "developer",
         "social"
+      ]
+    ],
+    [
+      "http-request-generator",
+      [
+        "developer"
       ]
     ],
     [
@@ -7979,14 +8805,14 @@
       "n": "Phase 9",
       "t": "Security & Media",
       "d": "The crypto finish (passphrases, PINs, random hex / Base64, JWT inspector with HMAC verification, byte-level EXIF viewing & stripping) plus the full audio / video suite: WAV DSP (trim, tempo, pitch, normalize, silence removal, spectrogram), frame tools, real-time video re-encoding, and mic / webcam / screen recorders.",
-      "c": "+42 · 547 total",
+      "c": "+42 tools",
       "done": true
     },
     {
       "n": "Phase 10",
       "t": "Scale — this page",
-      "d": "21 languages on top of English: the full interface, category and tool names and search localised in 22 locales (RTL for Arabic & Urdu), a language route for every tool, category and home page, per-page localised titles, descriptions, 22-way hreflang and JSON-LD, and a sitemap generated from the live registry — 547 tools become 12,322 URLs.",
-      "c": "12,322 URLs",
+      "d": "21 languages on top of English: the full interface, category and tool names and search localised in 22 locales (RTL for Arabic & Urdu), a language route for every tool, category and home page, per-page localised titles, descriptions, 22-way hreflang and JSON-LD, and a sitemap generated from the live registry — 371 tools become 12,498 URLs.",
+      "c": "12,498 URLs",
       "done": true,
       "now": true
     }

@@ -198,7 +198,7 @@ function renderLiveCards(){
   wrap.innerHTML="";
   var list=[];
   if(liveFilter==="fav") list=TOOLS.filter(function(t){ return favs[t.slug]; });
-  else if(liveFilter==="recent") list=recent.map(function(s){ return TOOLMAP[s]; }).filter(Boolean);
+  else if(liveFilter==="recent") list=recent.map(function(s){ return TOOLMAP[s]; }).filter(function(t){ return t && !t.aliasOf; });
   list.forEach(function(t){ wrap.appendChild(toolCard(t)); });
   if(empty){
     if(!list.length){
@@ -219,7 +219,7 @@ $all(".seg button").forEach(function(b){ b.addEventListener("click", function(){
   var bento=$("#bento");
   CAT_ORDER.forEach(function(key, i){
     var c=CATS[key];
-    var liveHere=TOOLS.filter(function(t){ return t.cat===key; }).length;
+    var liveHere=TOOLS.filter(function(t){ return t.cat===key && !t.aliasOf; }).length;
     var card=el("button","cat-card"+(i<2?" big":""));
     card.type="button";
     card.innerHTML='<span class="cc-bar" style="background:'+c.color+'"></span><h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'</p>'+
@@ -238,6 +238,8 @@ var dirLimit=60;
 function dirResults(){
   var q=$("#dirSearch").value.trim().toLowerCase(), cat=$("#dirCat").value;
   return DIRECTORY.filter(function(d){
+    var entry=TOOLMAP[d[0]];
+    if(entry && entry.aliasOf) return false; /* aliases route via search, not the directory */
     if(cat && d[1].indexOf(cat)===-1) return false;
     if(q && d[0].replace(/-/g," ").indexOf(q)===-1 && titleize(d[0]).toLowerCase().indexOf(q)===-1 && locTitle(d[0]).toLowerCase().indexOf(q)===-1) return false;
     return true;
@@ -246,7 +248,7 @@ function dirResults(){
 
 function renderDirectory(){
   var res=dirResults(), list=$("#dirList"); list.innerHTML="";
-  $("#dirCount").textContent=res.length+" / 547 "+L("toolsWord");
+  $("#dirCount").textContent=res.length+" / "+REAL_TOOL_COUNT+" "+L("toolsWord");
   res.slice(0, dirLimit).forEach(function(d){
     var slug=d[0], live=!!TOOLMAP[slug], primary=d[1][0]||"utilities";
     var row=el("div","dir-row");
@@ -347,11 +349,25 @@ function syncToolFav(){
   b.innerHTML=(on?"★":"☆")+" "+L("favBtn");
 }
 
+/* Alias resolution: a merged-away slug opens its surviving workbench with
+   the alias's preset (e.g. #/tool/jpg-to-png opens Image Converter with
+   JPG→PNG selected). The URL keeps the old slug; currentTool is the
+   survivor. Builders receive the preset as a 2nd argument and via
+   window.__toolPreset (set on every openTool call, preset or null). */
+function resolveTool(slug){
+  var t=TOOLMAP[slug]; if(!t) return null;
+  var preset=null, hops=0;
+  while(t && t.aliasOf && hops<3){ preset=t.preset||null; t=TOOLMAP[t.aliasOf]; hops++; }
+  return t ? {tool:t, preset:preset} : null;
+}
+
 function openTool(slug){
   if(typeof BUILDERS==="undefined") return; /* builders not loaded yet — scale.js re-routes once they are */
-  var t=TOOLMAP[slug]; if(!t){ location.hash=homeHash(); return; }
+  var res=resolveTool(slug); if(!res){ location.hash=homeHash(); return; }
+  var t=res.tool, preset=res.preset;
+  window.__toolPreset=preset||null;
   currentTool=t;
-  recent=[slug].concat(recent.filter(function(s){ return s!==slug; })).slice(0,8);
+  recent=[t.slug].concat(recent.filter(function(s){ return s!==t.slug; })).slice(0,8);
   renderLiveCards();
   $("#homeView").hidden=true; $("#toolView").hidden=false; var cv0=$("#catView"); if(cv0) cv0.hidden=true; ["#toolsView","#collectionView","#moreView","#howView"].forEach(function(s){ var n=$(s); if(n) n.hidden=true; });
   $("#crumbCat").textContent=locCat(t.cat)+" · "+L("toolsWord");
@@ -360,14 +376,14 @@ function openTool(slug){
   $("#toolDesc").textContent=t.desc;
   syncToolFav();
   var body=$("#toolBody"); body.innerHTML="";
-  BUILDERS[slug](body);
+  BUILDERS[t.slug](body, preset);
   $("#toolSteps").innerHTML=
     '<div class="step"><b>'+esc(L("step1t"))+'</b><p>Drop a file or type — everything is read locally, in this tab.</p></div>'+
     '<div class="step"><b>'+esc(L("step2t"))+'</b><p>Results update as you work. No upload wait, no “loading tool…” screen.</p></div>'+
     '<div class="step"><b>'+esc(L("step3t"))+'</b><p>Take the result with you. Nothing is kept on any server — there isn’t one.</p></div>';
   var rel=$("#relatedCards"); rel.innerHTML="";
-  TOOLS.filter(function(x){ return x.slug!==slug && (x.cat===t.cat || (DIRMAP[slug]||[]).indexOf(x.cat)>-1); })
-    .concat(TOOLS.filter(function(x){ return x.slug!==slug; }))
+  TOOLS.filter(function(x){ return !x.aliasOf && x.slug!==t.slug && (x.cat===t.cat || (DIRMAP[t.slug]||[]).indexOf(x.cat)>-1); })
+    .concat(TOOLS.filter(function(x){ return !x.aliasOf && x.slug!==t.slug; }))
     .filter(function(x,i,a){ return a.indexOf(x)===i; }).slice(0,4)
     .forEach(function(x){ rel.appendChild(toolCard(x)); });
   window.scrollTo(0,0);

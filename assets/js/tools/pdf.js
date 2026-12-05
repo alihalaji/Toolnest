@@ -217,23 +217,57 @@ BUILDERS["pdf-editor"]=function(root){
   p.appendChild(row);
 };
 
-BUILDERS["pdf-to-text"]=function(root){
+BUILDERS["pdf-to-text"]=function(root, preset){
+  var wantHtml=!!(preset && preset.format==="html");
   var p=panel("Extract text from a PDF");
   var fi=fileInput("application/pdf,.pdf"); p.appendChild(field("Choose a PDF",fi));
   p.appendChild(el("div","hint","Works best on PDFs with a real text layer. Scanned-image PDFs and PDFs with subset-encoded fonts may extract partially — that's a limit of in-browser extraction without a server, and we'll tell you if we find no text."));
+  var fmtSel=select([["text","Plain text (.txt)"],["html","HTML — each page becomes a section"]], wantHtml? "html":"text");
+  p.appendChild(field("Output format", fmtSel));
   var out=outBox(); out.style.marginTop="12px"; p.appendChild(out);
   var stats=el("div","kv"); stats.hidden=true; p.appendChild(stats);
   var m=msgBox(); p.appendChild(m);
-  var row=btnRow(); row.appendChild(btn("Copy extracted text",false,function(){ if(out.textContent) copyText(out.textContent); })); row.appendChild(btn("Download .txt",false,function(){ if(out.textContent) downloadText(out.textContent,"pdf-text.txt"); })); p.appendChild(row); root.appendChild(p);
+  var lastPages=null, lastBase="pdf-text", lastSize=0;
+  function plainText(pages){ return pages.join("\n\n").replace(/[ \t]{2,}/g," ").trim(); }
+  function buildHtml(pages){
+    var bodyHtml=[];
+    pages.forEach(function(t, i){
+      bodyHtml.push("<section>");
+      bodyHtml.push("<h2>Page "+(i+1)+"</h2>");
+      var paras=t.split(/\n\s*\n/), blocks=paras.length>1? paras : [t];
+      blocks.forEach(function(block){
+        var lines=block.split("\n").filter(function(l){ return l.trim(); });
+        if(!lines.length) return;
+        bodyHtml.push("<p>"+lines.map(function(l){ return esc(l.trim()); }).join("<br>\n")+"</p>");
+      });
+      bodyHtml.push("</section>");
+    });
+    var title=p7Safe(lastBase);
+    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>"+esc(title)+"</title>\n</head>\n<body>\n<h1>"+esc(title)+"</h1>\n"+bodyHtml.join("\n")+"\n</body>\n</html>";
+  }
+  function renderOut(){
+    if(!lastPages) return;
+    var text=plainText(lastPages);
+    if(text.length<20){ out.textContent=""; return; }
+    out.textContent=fmtSel.value==="html"? buildHtml(lastPages) : text;
+    stats.hidden=false;
+    stats.innerHTML=kvStats([[lastPages.length,"Pages"],[out.textContent.length,"Characters extracted"],[fmtBytes(lastSize),"PDF size"]]);
+  }
+  fmtSel.addEventListener("change", renderOut);
+  var row=btnRow(); row.appendChild(btn("Copy extracted text",false,function(){ if(out.textContent) copyText(out.textContent); })); row.appendChild(btn("Download result",false,function(){
+    if(!out.textContent) return;
+    if(fmtSel.value==="html") downloadText(out.textContent, lastBase+".html", "text/html;charset=utf-8");
+    else downloadText(out.textContent, "pdf-text.txt");
+  })); p.appendChild(row); root.appendChild(p);
   async function handle(file){
     try{
       msg(m,"info","Reading “"+file.name+"”…");
       var buf=await file.arrayBuffer();
       var res=await p7TextPages(buf); /* pdf.js — reads the real text layer, never raw bytes */
-      var text=res.pages.join("\n\n").replace(/[ \t]{2,}/g," ").trim();
-      stats.hidden=false; stats.innerHTML=kvStats([[res.pages.length,"Pages"],[text.length,"Characters extracted"],[fmtBytes(file.size),"PDF size"]]);
-      if(text.length<20){ out.textContent=""; msg(m,"err","No readable text layer found in this PDF. It may be a scanned image or use encoded fonts — try another PDF tool for page work instead."); }
-      else { out.textContent=text; msg(m,"ok","Extracted "+text.length+" characters from “"+file.name+"”."); }
+      lastPages=res.pages; lastBase=p7Base(file.name); lastSize=file.size;
+      var text=plainText(res.pages);
+      if(text.length<20){ lastPages=null; out.textContent=""; stats.hidden=true; msg(m,"err","No readable text layer found in this PDF. It may be a scanned image or use encoded fonts — try another PDF tool for page work instead."); }
+      else { renderOut(); msg(m,"ok","Extracted "+text.length+" characters from “"+file.name+"”."); }
     }catch(e){ msg(m,"err","Could not read that PDF: "+e.message); }
   }
   fi.addEventListener("change",function(){ if(fi.files[0]) handle(fi.files[0]); });
@@ -414,29 +448,25 @@ BUILDERS["pdf-reorder"]=function(root){
   }
 };
 
-BUILDERS["pdf-studio"]=function(root){
-  var listEl, metaT, metaA, work=null;
+BUILDERS["pdf-studio"]=function(root, preset){
+  var action=(preset && typeof preset.action==="string")? preset.action : null;
+  if(["organize","extract","delete","rotate","reverse","duplicate","odd-even"].indexOf(action)===-1) action=null;
+  /* p7Pdf never invokes cfg.controls, so the workbench UI is built directly
+     on R.ctrl after the shell returns. */
+  var listEl, thumbGrid, metaT, metaA, rangeIn, filterSel, viewSel, rotateBtn;
+  var work=null, thumbsToken=0;
   var R=p7Pdf(root,{ title:"PDF Studio — the all-in-one workbench",
     hint:"Rearrange, rotate and delete pages, add a blank page, and set the document title and author — then download.",
-    controls:function(c){
-      var g=el("div","grid2"), l=el("div"), r=el("div");
-      metaT=textInput("Document title", ""); metaA=textInput("Author", "");
-      l.appendChild(field("Title metadata", metaT)); r.appendChild(field("Author metadata", metaA));
-      g.appendChild(l); g.appendChild(r); c.appendChild(g);
-      listEl=el("div","file-list"); c.appendChild(listEl);
-      var br=btnRow();
-      br.appendChild(btn("Add blank page at end", false, function(){
-        if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
-        var last=work.getPage(work.getPageCount()-1), sz=last.getSize();
-        work.addPage([sz.width, sz.height]); render();
-        msg(R.m,"ok","Blank page added — "+work.getPageCount()+" pages.");
-      }));
-      c.appendChild(br);
-    },
     onLoad:async function(S,R){
       work=await p7Fresh(S);
       metaT.value=work.getTitle()||""; metaA.value=work.getAuthor()||"";
-      render();
+      if(action==="reverse") await applyReverse();
+      else if(action==="duplicate") await applyDuplicate();
+      else render();
+      if(action==="extract"){ try{ rangeIn.focus(); }catch(e){} msg(R.m,"info","Enter the pages to extract, then press “Extract range”."); }
+      else if(action==="delete"){ try{ rangeIn.focus(); }catch(e){} msg(R.m,"info","Enter the pages to delete, then press “Delete range”."); }
+      else if(action==="rotate"){ try{ rotateBtn.focus(); }catch(e){} msg(R.m,"info","Bulk rotate is set to all pages — press “Rotate 90° (in scope)” to rotate them."); }
+      else if(action==="odd-even"){ msg(R.m,"info","Bulk-action scope is set to odd pages — use “Rotate 90° (in scope)” or a range action."); }
     },
     runLabel:"Download finished PDF",
     run:async function(S,R){
@@ -446,9 +476,41 @@ BUILDERS["pdf-studio"]=function(root){
       await p7SaveDoc(work, p7Base(S.files[0].name)+"-studio.pdf", R.m, "Downloaded your "+work.getPageCount()+"-page PDF");
       work=await p7Fresh(S); render();
     }});
+  var g=el("div","grid2"), l=el("div"), r=el("div");
+  metaT=textInput("Document title", ""); metaA=textInput("Author", "");
+  l.appendChild(field("Title metadata", metaT)); r.appendChild(field("Author metadata", metaA));
+  g.appendChild(l); g.appendChild(r); R.ctrl.appendChild(g);
+  var g2=el("div","grid2"), l2=el("div"), r2=el("div");
+  viewSel=select([["list","List view"],["thumbs","Thumbnail view"]],"list");
+  filterSel=select([["all","All pages"],["odd","Odd pages only"],["even","Even pages only"]], action==="odd-even"? "odd" : "all");
+  l2.appendChild(field("View", viewSel)); r2.appendChild(field("Bulk-action scope (odd / even)", filterSel));
+  g2.appendChild(l2); g2.appendChild(r2); R.ctrl.appendChild(g2);
+  viewSel.addEventListener("change", render);
+  rangeIn=textInput("e.g. 1-3, 5", "");
+  R.ctrl.appendChild(field("Page range — for the extract / delete / rotate-range buttons below", rangeIn, "Pages are 1-based. Leave empty to use the bulk-action scope instead."));
+  listEl=el("div","file-list"); R.ctrl.appendChild(listEl);
+  thumbGrid=el("div"); thumbGrid.style.cssText="display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:6px";
+  R.ctrl.appendChild(thumbGrid);
+  var br=btnRow();
+  br.appendChild(btn("Add blank page at end", false, function(){
+    if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
+    var last=work.getPage(work.getPageCount()-1), sz=last.getSize();
+    work.addPage([sz.width, sz.height]); render();
+    msg(R.m,"ok","Blank page added — "+work.getPageCount()+" pages.");
+  }));
+  br.appendChild(btn("Extract range", false, async function(){ await applyRange("extract"); }));
+  br.appendChild(btn("Delete range", false, async function(){ await applyRange("delete"); }));
+  br.appendChild(btn("Rotate range 90°", false, async function(){ await applyRange("rotate"); }));
+  rotateBtn=btn("Rotate 90° (in scope)", false, async function(){ await applyScopeRotate(); });
+  br.appendChild(rotateBtn);
+  br.appendChild(btn("Duplicate every page", false, async function(){ await applyDuplicate(); }));
+  br.appendChild(btn("Reverse order", false, async function(){ await applyReverse(); }));
+  R.ctrl.appendChild(br);
   function render(){
-    listEl.innerHTML="";
     if(!work) return;
+    if(viewSel.value==="thumbs"){ listEl.style.display="none"; thumbGrid.style.display="grid"; renderThumbs(); return; }
+    thumbGrid.style.display="none"; listEl.style.display="";
+    listEl.innerHTML="";
     var pages=work.getPages();
     pages.forEach(function(pg, i){
       var sz=pg.getSize();
@@ -462,9 +524,85 @@ BUILDERS["pdf-studio"]=function(root){
       listEl.appendChild(row);
     });
   }
+  async function renderThumbs(){
+    if(!work) return;
+    var token=++thumbsToken;
+    thumbGrid.innerHTML="";
+    msg(R.m,"info","Rendering thumbnails…");
+    try{
+      var bytes=await work.save();
+      var pdf=await p7JsDoc(bytes), n=pdf.numPages;
+      for(var i=0;i<n;i++){
+        if(token!==thumbsToken) return;
+        var cv=await p7RenderPage(pdf, i+1, 0.35);
+        if(token!==thumbsToken) return;
+        (function(idx, dataUrl){
+          var cell=el("div"); cell.style.cssText="border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--surface2)";
+          cell.innerHTML="<b style='font-size:13px'>Page "+(idx+1)+"</b>";
+          var im=el("img","preview"); im.src=dataUrl; im.alt="Page "+(idx+1)+" thumbnail"; im.style.width="100%"; cell.appendChild(im);
+          var br2=el("div"); br2.style.cssText="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px";
+          function mini(label, fn){ var b=btn(label, false, fn); b.classList.add("sm"); b.style.padding="0 9px"; br2.appendChild(b); }
+          mini("←", function(){ if(idx>0) move(idx, idx-1); });
+          mini("→", function(){ if(idx<work.getPageCount()-1) move(idx, idx+1); });
+          mini("Rotate", function(){ var pg=work.getPage(idx); pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360)); render(); });
+          mini("Delete", function(){ if(work.getPageCount()<=1){ msg(R.m,"err","A PDF needs at least one page."); return; } work.removePage(idx); render(); });
+          cell.appendChild(br2); thumbGrid.appendChild(cell);
+        })(i, cv.toDataURL("image/png"));
+      }
+      if(token===thumbsToken) msg(R.m,"ok", n+" pages ready.");
+    }catch(e){ if(token===thumbsToken) msg(R.m,"err",e.message); }
+  }
   async function move(from, to){
     var order=work.getPageIndices(), t=order[from]; order[from]=order[to]; order[to]=t;
     var out=await p7CopyOut(work, order); work=out; render();
+  }
+  async function applyRange(kind){
+    if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
+    var n=work.getPageCount(), idx=p7Ranges(rangeIn.value, n);
+    if(!idx.length){ msg(R.m,"err","Enter a page range first, e.g. 1-3, 5."); return; }
+    if(kind==="extract"){
+      work=await p7CopyOut(work, idx);
+      msg(R.m,"ok","Extracted "+idx.length+" page(s). Download the finished PDF when you're done.");
+    } else if(kind==="delete"){
+      var keep=[]; for(var i=0;i<n;i++) if(idx.indexOf(i)===-1) keep.push(i);
+      if(!keep.length){ msg(R.m,"err","That would delete every page — a PDF needs at least one."); return; }
+      work=await p7CopyOut(work, keep);
+      msg(R.m,"ok","Deleted "+idx.length+" page(s) — "+keep.length+" remain.");
+    } else {
+      idx.forEach(function(i){ var pg=work.getPage(i); pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360)); });
+      msg(R.m,"ok","Rotated "+idx.length+" page(s) by 90°.");
+    }
+    render();
+  }
+  async function applyScopeRotate(){
+    if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
+    var n=work.getPageCount(), targets=[];
+    for(var i=0;i<n;i++){
+      if(filterSel.value==="all") targets.push(i);
+      else if(filterSel.value==="odd" && i%2===0) targets.push(i);
+      else if(filterSel.value==="even" && i%2===1) targets.push(i);
+    }
+    if(!targets.length){ msg(R.m,"err","No pages match that scope."); return; }
+    targets.forEach(function(i){ var pg=work.getPage(i); pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360)); });
+    render();
+    msg(R.m,"ok","Rotated "+targets.length+" page(s) by 90° ("+filterSel.value+").");
+  }
+  async function applyDuplicate(){
+    if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
+    var n=work.getPageCount(), idx=[], i;
+    for(i=0;i<n;i++){ idx.push(i); idx.push(i); }
+    if(idx.length>2000){ msg(R.m,"err","That would make "+idx.length+" pages — too many."); return; }
+    work=await p7CopyOut(work, idx);
+    render();
+    msg(R.m,"ok","Duplicated every page in place — "+idx.length+" pages.");
+  }
+  async function applyReverse(){
+    if(!work){ msg(R.m,"err","Choose a PDF first."); return; }
+    var n=work.getPageCount(), idx=[];
+    for(var i=n-1;i>=0;i--) idx.push(i);
+    work=await p7CopyOut(work, idx);
+    render();
+    msg(R.m,"ok","Reversed the page order — "+n+" pages.");
   }
 };
 
@@ -719,6 +857,137 @@ BUILDERS["pdf-bates"]=function(root){
     }});
 };
 
+BUILDERS["pdf-stamp"]=function(root, preset){
+  var stampType=(preset && typeof preset.stamp==="string")? preset.stamp : null;
+  if(["watermark","pagenumbers","headerfooter","date","bates"].indexOf(stampType)===-1) stampType=null;
+  /* p7Pdf never invokes cfg.controls, so the stamp controls are built
+     directly on R.ctrl after the shell returns. */
+  var typeSel, txt, sizeIn, opSel, colIn, styleSel;
+  var fmtSel, posSel, pnSize, startIn, skipFirst;
+  var headIn, footIn, headPos, footPos, hfSize;
+  var dateIn, dFmtSel, dPosSel, dSize, scopeSel;
+  var preIn, sufIn, bStart, digIn, bPosSel, bSize;
+  var groups={};
+  var R=p7Pdf(root,{ title:"Stamp a PDF",
+    hint:"One tool for every stamp: custom text, page numbers, headers & footers, dates and Bates numbers. Pick a stamp type, tune it, and download.",
+    runLabel:"Stamp & download",
+    run:async function(S,R){
+      var t=typeSel.value;
+      if(t==="watermark"){
+        var text=p7Safe(txt.value.trim()||"DRAFT"), size=Math.max(10, parseInt(sizeIn.value,10)||54), op=parseFloat(opSel.value), col=p7HexColor(colIn.value, PDFLib.rgb(0.78,0.16,0.16));
+        await p7Stamp(S, R, "-watermarked", function(pg, i, n, fonts){
+          var sz=pg.getSize(), W=sz.width, H=sz.height, tw=fonts.bold.widthOfTextAtSize(text, size);
+          if(styleSel.value==="center"){ pg.drawText(text, {x:(W-tw)/2, y:(H-size)/2, size:size, font:fonts.bold, color:col, opacity:op}); }
+          else if(styleSel.value==="tiled"){
+            var stepX=tw+70, stepY=size*3.2;
+            for(var yy=-size;yy<H+size;yy+=stepY) for(var xx=-20;xx<W+20;xx+=stepX)
+              pg.drawText(text, {x:xx, y:yy, size:size, font:fonts.bold, color:col, opacity:op, rotate:PDFLib.degrees(30)});
+          }
+          else pg.drawText(text, {x:(W-tw)/2, y:(H-size)/2, size:size, font:fonts.bold, color:col, opacity:op, rotate:PDFLib.degrees(38)});
+        });
+      } else if(t==="pagenumbers"){
+        var size2=Math.max(6, parseInt(pnSize.value,10)||11), start=parseInt(startIn.value,10)||1;
+        await p7Stamp(S, R, "-numbered", function(pg, i, n, fonts){
+          if(skipFirst.checked && i===0) return;
+          var num=start+i, label;
+          if(fmtSel.value==="n") label=""+num;
+          else if(fmtSel.value==="pageN") label="Page "+num;
+          else if(fmtSel.value==="ofN") label="Page "+num+" of "+(start+n-1);
+          else if(fmtSel.value==="slash") label=num+" / "+(start+n-1);
+          else label="– "+num+" –";
+          var sz=pg.getSize(), tw=fonts.reg.widthOfTextAtSize(label, size2), pos=p7Pos(posSel.value, sz.width, sz.height, tw, size2, 30);
+          pg.drawText(label, {x:pos.x, y:pos.y, size:size2, font:fonts.reg, color:PDFLib.rgb(0.25,0.23,0.19)});
+        });
+      } else if(t==="headerfooter"){
+        var size3=Math.max(6, parseInt(hfSize.value,10)||10), today=new Date().toISOString().slice(0,10);
+        function fill(s, i, n){ return p7Safe(s.replace(/\{page\}/g, i+1).replace(/\{total\}/g, n).replace(/\{date\}/g, today)); }
+        function xFor(align, W, tw){ return align==="l"? 36 : align==="r"? W-36-tw : (W-tw)/2; }
+        await p7Stamp(S, R, "-header-footer", function(pg, i, n, fonts){
+          var sz=pg.getSize();
+          if(headIn.value.trim()){ var ht=fill(headIn.value, i, n), tw=fonts.reg.widthOfTextAtSize(ht, size3); pg.drawText(ht, {x:xFor(headPos.value, sz.width, tw), y:sz.height-30-size3, size:size3, font:fonts.reg, color:PDFLib.rgb(0.3,0.28,0.24)}); }
+          if(footIn.value.trim()){ var ft=fill(footIn.value, i, n), tw2=fonts.reg.widthOfTextAtSize(ft, size3); pg.drawText(ft, {x:xFor(footPos.value, sz.width, tw2), y:26, size:size3, font:fonts.reg, color:PDFLib.rgb(0.3,0.28,0.24)}); }
+        });
+      } else if(t==="date"){
+        var d=dateIn.value? new Date(dateIn.value+"T12:00:00") : new Date();
+        var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+        var dd=String(d.getDate()).padStart(2,"0"), mm=String(d.getMonth()+1).padStart(2,"0"), yy=d.getFullYear(), dlabel;
+        if(dFmtSel.value==="iso") dlabel=yy+"-"+mm+"-"+dd;
+        else if(dFmtSel.value==="uk") dlabel=dd+"/"+mm+"/"+yy;
+        else if(dFmtSel.value==="us") dlabel=mm+"/"+dd+"/"+yy;
+        else dlabel=d.getDate()+" "+MONTHS[d.getMonth()]+" "+yy;
+        var size4=Math.max(6, parseInt(dSize.value,10)||12);
+        await p7Stamp(S, R, "-dated", function(pg, i, n, fonts){
+          if(scopeSel.value==="first" && i!==0) return;
+          if(scopeSel.value==="last" && i!==n-1) return;
+          var sz=pg.getSize(), tw=fonts.bold.widthOfTextAtSize(dlabel, size4), pos=p7Pos(dPosSel.value, sz.width, sz.height, tw, size4, 30);
+          pg.drawText(dlabel, {x:pos.x, y:pos.y, size:size4, font:fonts.bold, color:PDFLib.rgb(0.15,0.14,0.12)});
+        });
+      } else {
+        var bStartN=parseInt(bStart.value,10)||0, dig=Math.max(1, Math.min(12, parseInt(digIn.value,10)||6)), size5=Math.max(6, parseInt(bSize.value,10)||11);
+        await p7Stamp(S, R, "-bates", function(pg, i, n, fonts){
+          var blabel=p7Safe(preIn.value)+String(bStartN+i).padStart(dig,"0")+p7Safe(sufIn.value);
+          var sz=pg.getSize(), tw=fonts.mono.widthOfTextAtSize(blabel, size5), pos=p7Pos(bPosSel.value, sz.width, sz.height, tw, size5, 28);
+          pg.drawText(blabel, {x:pos.x, y:pos.y, size:size5, font:fonts.mono, color:PDFLib.rgb(0.1,0.1,0.1)});
+        });
+      }
+    }});
+  typeSel=select([["watermark","Custom text (watermark)"],["pagenumbers","Page numbers"],["headerfooter","Header + footer"],["date","Date stamp"],["bates","Bates numbers"]], stampType||"watermark");
+  R.ctrl.appendChild(field("Stamp type", typeSel, "Header/footer placeholders: {page} = page number, {total} = page count, {date} = today."));
+  function showType(){ var t=typeSel.value; Object.keys(groups).forEach(function(k){ groups[k].style.display=(k===t)?"":"none"; }); }
+  typeSel.addEventListener("change", showType);
+  var g, gg, a, b;
+  g=el("div"); groups.watermark=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  txt=textInput("Watermark text", "DRAFT");
+  sizeIn=numInput(54);
+  styleSel=select([["diagonal","Diagonal across the page"],["center","Centred"],["tiled","Tiled — repeated over the page"]],"diagonal");
+  opSel=select([["0.18","Light (18%)"],["0.3","Medium (30%)"],["0.45","Strong (45%)"],["0.65","Heavy (65%)"]],"0.18");
+  colIn=textInput("#RRGGBB", "#C62828");
+  a.appendChild(field("Text", txt)); a.appendChild(field("Style", styleSel)); a.appendChild(field("Colour (hex)", colIn));
+  b.appendChild(field("Font size (pt)", sizeIn)); b.appendChild(field("Opacity", opSel));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg); R.ctrl.appendChild(g);
+  g=el("div"); groups.pagenumbers=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  fmtSel=select([["n","Just the number — 3"],["pageN","Page 3"],["ofN","Page 3 of 12"],["slash","3 / 12"],["dash","– 3 –"]],"ofN");
+  posSel=select(P7_POS6, "bc");
+  pnSize=numInput(11); startIn=numInput(1);
+  a.appendChild(field("Format", fmtSel)); a.appendChild(field("Position", posSel));
+  b.appendChild(field("Font size (pt)", pnSize)); b.appendChild(field("First page shows number", startIn));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg);
+  skipFirst=p7Check(g, "Skip the first page (cover page)", false);
+  R.ctrl.appendChild(g);
+  g=el("div"); groups.headerfooter=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  headIn=textInput("Header text", ""); footIn=textInput("Footer text", "Page {page} of {total}");
+  headPos=select([["l","Left"],["c","Centre"],["r","Right"]],"c");
+  footPos=select([["l","Left"],["c","Centre"],["r","Right"]],"c");
+  hfSize=numInput(10);
+  a.appendChild(field("Header text", headIn)); a.appendChild(field("Header alignment", headPos));
+  b.appendChild(field("Footer text", footIn)); b.appendChild(field("Footer alignment", footPos));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg);
+  g.appendChild(field("Font size (pt)", hfSize));
+  R.ctrl.appendChild(g);
+  g=el("div"); groups.date=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  dateIn=document.createElement("input"); dateIn.type="date"; dateIn.className="ti"; dateIn.value=new Date().toISOString().slice(0,10);
+  dFmtSel=select([["iso","2026-12-05 (ISO)"],["uk","05/12/2026 (day/month/year)"],["us","12/05/2026 (month/day/year)"],["long","5 December 2026"]],"uk");
+  dPosSel=select(P7_POS6, "tr");
+  dSize=numInput(12);
+  scopeSel=select([["all","Every page"],["first","First page only"],["last","Last page only"]],"all");
+  a.appendChild(field("Date", dateIn)); a.appendChild(field("Format", dFmtSel)); a.appendChild(field("Position", dPosSel));
+  b.appendChild(field("Font size (pt)", dSize)); b.appendChild(field("Pages", scopeSel));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg); R.ctrl.appendChild(g);
+  g=el("div"); groups.bates=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  preIn=textInput("Prefix", "EXH-"); sufIn=textInput("Suffix (optional)", "");
+  bStart=numInput(1); digIn=numInput(6);
+  bPosSel=select(P7_POS6, "br"); bSize=numInput(11);
+  a.appendChild(field("Prefix", preIn)); a.appendChild(field("Suffix", sufIn)); a.appendChild(field("Position", bPosSel));
+  b.appendChild(field("Start number", bStart)); b.appendChild(field("Digits (zero-padded)", digIn)); b.appendChild(field("Font size (pt)", bSize));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg); R.ctrl.appendChild(g);
+  showType();
+};
+
 BUILDERS["pdf-annotate"]=function(root){
   var pageSel, typeSel, txtIn, xIn, yIn, wIn, hIn, colIn;
   p7Pdf(root,{ title:"Annotate a PDF page",
@@ -897,12 +1166,27 @@ BUILDERS["pdf-size-analyzer"]=function(root){
     }});
 };
 
-BUILDERS["pdf-structure"]=function(root){
-  p7Pdf(root,{ title:"PDF structure", runLabel:"Re-scan",
+BUILDERS["pdf-structure"]=function(root, preset){
+  var focus=(preset && typeof preset.focus==="string")? preset.focus : null;
+  if(["version","dimensions"].indexOf(focus)===-1) focus=null;
+  var target;
+  var R=p7Pdf(root,{ title:"PDF structure", runLabel:"Re-scan",
     onLoad:function(S,R){ report(S,R); },
-    run:async function(S,R){ report(S,R); }});
+    run:async function(S,R){ report(S,R); },
+    extra:[{label:"Re-stamp version & download", fn:async function(S,R){
+      var doc=await p7Fresh(S), bytes=await doc.save(), v=target.value;
+      bytes[5]=v.charCodeAt(0); bytes[6]=46; bytes[7]=v.charCodeAt(2);
+      download(new Blob([bytes],{type:"application/pdf"}), p7Base(S.files[0].name)+"-pdf"+v+".pdf");
+      msg(R.m,"ok","Downloaded with a PDF "+v+" header — "+fmtBytes(bytes.length)+".");
+    }}]});
+  /* Re-stamp target select, built directly on R.ctrl (p7Pdf never invokes cfg.controls). */
+  target=select([["1.4","PDF 1.4 (Acrobat 5)"],["1.5","PDF 1.5 (Acrobat 6)"],["1.6","PDF 1.6 (Acrobat 7)"],["1.7","PDF 1.7 (Acrobat 8+)"],["2.0","PDF 2.0 (2017)"]],"1.4");
+  R.ctrl.appendChild(field("Re-stamp the header version as (current version is in the report below)", target));
   function report(S,R){
-    var doc=S.docs[0], lines=["Pages: "+doc.getPageCount(), ""];
+    var doc=S.docs[0];
+    var head=new TextDecoder("iso-8859-1").decode(S.bufs[0].slice(0, 1024));
+    var vm=head.match(/%PDF-(\d\.\d)/);
+    var lines=["File: "+S.files[0].name+" ("+fmtBytes(S.files[0].size)+")", "PDF version: "+(vm? "PDF "+vm[1] : "not found in the first bytes"), "File size: "+fmtBytes(S.files[0].size), "Pages: "+doc.getPageCount(), ""];
     lines.push("Per-page size & rotation:");
     doc.getPages().forEach(function(pg, i){ var sz=pg.getSize(); lines.push("  Page "+(i+1)+": "+Math.round(sz.width)+" × "+Math.round(sz.height)+" pt, rotated "+pg.getRotation().angle+"°"); });
     lines.push("");
@@ -916,6 +1200,7 @@ BUILDERS["pdf-structure"]=function(root){
     var raw=new TextDecoder("iso-8859-1").decode(S.bufs[0]);
     lines.push("", "Embedded file attachments present: "+(/\/EmbeddedFile/.test(raw)? "yes — open PDF Attachments to download them":"no"), "Encryption dictionary present: "+(/\/Encrypt\b/.test(raw)? "yes":"no"));
     R.out.textContent=lines.join("\n");
+    if(focus){ try{ R.out.scrollIntoView({block:"nearest"}); }catch(e){} }
   }
 };
 
@@ -1051,6 +1336,90 @@ BUILDERS["pdf-margins"]=function(root){
       }
       await p7SaveDoc(out, p7Base(S.files[0].name)+"-margins.pdf", R.m, "Added margins to "+pages.length+" pages");
     }});
+};
+
+BUILDERS["pdf-page-size"]=function(root, preset){
+  var mode=(preset && typeof preset.mode==="string")? preset.mode : null;
+  if(["crop","resize","margins"].indexOf(mode)===-1) mode=null;
+  /* p7Pdf never invokes cfg.controls, so the mode controls are built
+     directly on R.ctrl after the shell returns. */
+  var modeSel, lIn, rIn, tIn, bIn, cropUnit;
+  var targetSel, cwIn, chIn;
+  var mIn, mUnit;
+  var groups={};
+  var SIZES={"a4p":[595.28,841.89],"a4l":[841.89,595.28],"letterp":[612,792],"letterl":[792,612],"a5p":[419.53,595.28],"a5l":[595.28,419.53]};
+  var R=p7Pdf(root,{ title:"PDF page size — crop, resize or add margins",
+    hint:"Crop trims every page's margins; Resize re-draws pages onto a standard size, scaled to fit; Margins grows every page so there's room to bind or annotate.",
+    runLabel:"Apply & download",
+    run:async function(S,R){
+      var m=modeSel.value;
+      if(m==="crop"){
+        var f=cropUnit.value==="mm"? 72/25.4 : 1;
+        var L=(+lIn.value||0)*f, Rt=(+rIn.value||0)*f, T=(+tIn.value||0)*f, B=(+bIn.value||0)*f;
+        var doc=await p7Fresh(S);
+        doc.getPages().forEach(function(pg){
+          var sz=pg.getSize(), w=sz.width-L-Rt, h=sz.height-T-B;
+          if(w<20 || h<20) throw new Error("That trim leaves a page under 20 pt — reduce the trim.");
+          pg.setMediaBox(L, B, w, h); pg.setCropBox(L, B, w, h);
+        });
+        await p7SaveDoc(doc, p7Base(S.files[0].name)+"-cropped.pdf", R.m, "Cropped all pages");
+      } else if(m==="resize"){
+        var dims=targetSel.value==="custom"? [(+cwIn.value||210)*72/25.4, (+chIn.value||297)*72/25.4] : SIZES[targetSel.value];
+        var src=await p7Fresh(S), out=await PDFLib.PDFDocument.create();
+        var pages=src.getPages();
+        for(var i=0;i<pages.length;i++){
+          var emb=await out.embedPage(pages[i]), sz=pages[i].getSize();
+          var sc=Math.min(dims[0]/sz.width, dims[1]/sz.height), w=sz.width*sc, h=sz.height*sc;
+          var pg=out.addPage(dims);
+          pg.drawPage(emb, {x:(dims[0]-w)/2, y:(dims[1]-h)/2, width:w, height:h});
+        }
+        await p7SaveDoc(out, p7Base(S.files[0].name)+"-resized.pdf", R.m, "Resized "+pages.length+" pages");
+      } else {
+        var f2=mUnit.value==="mm"? 72/25.4 : mUnit.value==="in"? 72 : 1, mg=(+mIn.value||0)*f2;
+        if(mg<=0){ msg(R.m,"err","Enter a margin bigger than zero."); return; }
+        var src2=await p7Fresh(S), out2=await PDFLib.PDFDocument.create(), pages2=src2.getPages();
+        for(var j=0;j<pages2.length;j++){
+          var emb2=await out2.embedPage(pages2[j]), sz2=pages2[j].getSize();
+          var pg2=out2.addPage([sz2.width+mg*2, sz2.height+mg*2]);
+          pg2.drawPage(emb2, {x:mg, y:mg, width:sz2.width, height:sz2.height});
+        }
+        await p7SaveDoc(out2, p7Base(S.files[0].name)+"-margins.pdf", R.m, "Added margins to "+pages2.length+" pages");
+      }
+    }});
+  modeSel=select([["crop","Crop — trim margins"],["resize","Resize — standard or custom size"],["margins","Margins — grow pages"]], mode||"crop");
+  R.ctrl.appendChild(field("Mode", modeSel));
+  function showMode(){ var m=modeSel.value; Object.keys(groups).forEach(function(k){ groups[k].style.display=(k===m)?"":"none"; }); }
+  modeSel.addEventListener("change", showMode);
+  var g, gg, a, b;
+  g=el("div"); groups.crop=g;
+  cropUnit=select([["pt","Points (72 = 1 inch)"],["mm","Millimetres"]],"mm");
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  lIn=numInput(10); rIn=numInput(10); tIn=numInput(10); bIn=numInput(10);
+  a.appendChild(field("Trim from left", lIn)); a.appendChild(field("Trim from right", rIn));
+  b.appendChild(field("Trim from top", tIn)); b.appendChild(field("Trim from bottom", bIn));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg);
+  g.appendChild(field("Units", cropUnit));
+  var br=btnRow();
+  [["No trim",0],["Slim — 5 mm",5],["Standard — 10 mm",10],["Wide — 20 mm",20]].forEach(function(pr){
+    br.appendChild(btn(pr[0], false, function(){ cropUnit.value="mm"; lIn.value=rIn.value=tIn.value=bIn.value=pr[1]; }));
+  });
+  g.appendChild(br); R.ctrl.appendChild(g);
+  g=el("div"); groups.resize=g;
+  targetSel=select([["a4p","A4 portrait"],["a4l","A4 landscape"],["letterp","US Letter portrait"],["letterl","US Letter landscape"],["a5p","A5 portrait"],["a5l","A5 landscape"],["custom","Custom (mm below)"]],"a4p");
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  cwIn=numInput(210); chIn=numInput(297);
+  a.appendChild(field("Page size", targetSel)); b.appendChild(field("Custom width (mm)", cwIn)); b.appendChild(field("Custom height (mm)", chIn));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg);
+  g.appendChild(el("div","hint","Every page is re-drawn onto the new size, scaled to fit with white margins — content is never stretched or cut."));
+  R.ctrl.appendChild(g);
+  g=el("div"); groups.margins=g;
+  gg=el("div","grid2"); a=el("div"); b=el("div");
+  mIn=numInput(18); mUnit=select([["mm","Millimetres"],["pt","Points"],["in","Inches"]],"mm");
+  a.appendChild(field("Margin on each side", mIn)); b.appendChild(field("Units", mUnit));
+  gg.appendChild(a); gg.appendChild(b); g.appendChild(gg);
+  g.appendChild(el("div","hint","Every page grows by the margin on all four sides — room for binding, hole-punching or annotations. The original content keeps its exact size."));
+  R.ctrl.appendChild(g);
+  showMode();
 };
 
 BUILDERS["pdf-n-up"]=function(root){
@@ -1622,3 +1991,5 @@ BUILDERS["pdf-change-password"]=function(root){
   }));
   p.appendChild(row);
 };
+
+

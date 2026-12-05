@@ -80,7 +80,8 @@ BUILDERS["palette-generator"]=function(root){
   render();
 };
 
-BUILDERS["gradient-generator"]=function(root){
+BUILDERS["gradient-generator"]=function(root, preset){
+  var initialExport=(preset&&preset.mode==="png")? "png" : "css";
   var p=panel("Design a gradient");
   var c1=p8ColorInput("#4d6fff"), c2=p8ColorInput("#ff6b5e"), c3=p8ColorInput("#ffd84d");
   var type=select([["linear","Linear"],["radial","Radial"]],"linear"); var angle=range(0,360,135); var use3=el("input"); use3.type="checkbox";
@@ -93,6 +94,26 @@ BUILDERS["gradient-generator"]=function(root){
   function render(){ af.querySelector("label").textContent="Angle — "+angle.value+"°"; var v=css(); prev.style.background=v; out.textContent="background: "+v+";"; }
   [c1,c2,c3,type,angle,use3].forEach(function(i){ i.addEventListener("input",render); i.addEventListener("change",render); });
   var row=btnRow(); row.appendChild(btn("Copy CSS",true,function(){ copyText(out.textContent); })); row.appendChild(btn("Randomise",false,function(){ [c1,c2,c3].forEach(function(c){ c.value=p8RgbHex(Math.random()*255,Math.random()*255,Math.random()*255).toLowerCase(); }); render(); })); p.appendChild(row);
+  var expSel=select([["css","CSS code"],["png","PNG image"]], initialExport);
+  p.appendChild(field("Export as", expSel));
+  var pngWrap=el("div"); pngWrap.style.display=initialExport==="png"? "":"none";
+  var pngSize=select([["1920x1080","1920 × 1080 — desktop"],["1600x900","1600 × 900"],["1200x630","1200 × 630 — social / OG"],["1080x1080","1080 × 1080 — square"],["750x1334","750 × 1334 — phone"]],"1920x1080");
+  pngWrap.appendChild(field("PNG size", pngSize));
+  var pngRow=btnRow();
+  pngRow.appendChild(btn("Download PNG", true, function(){
+    var dims=pngSize.value.split("x"), W=parseInt(dims[0],10), H=parseInt(dims[1],10);
+    var cv=el("canvas"); cv.width=W; cv.height=H; var x=cv.getContext("2d"); var g;
+    if(type.value==="radial"){ g=x.createRadialGradient(W/2,H/2,10,W/2,H/2,Math.max(W,H)*0.75); }
+    else { var ang=(+angle.value)*Math.PI/180; g=x.createLinearGradient(W/2-Math.cos(ang)*W/2, H/2-Math.sin(ang)*H/2, W/2+Math.cos(ang)*W/2, H/2+Math.sin(ang)*H/2); }
+    g.addColorStop(0,c1.value); if(use3.checked) g.addColorStop(0.5,c3.value); g.addColorStop(1,c2.value);
+    x.fillStyle=g; x.fillRect(0,0,W,H);
+    cv.toBlob(function(b){ if(b) download(b, "gradient-"+W+"x"+H+".png"); });
+  }));
+  pngWrap.appendChild(pngRow); p.appendChild(pngWrap);
+  expSel.addEventListener("change", function(){
+    pngWrap.style.display=expSel.value==="png"? "":"none";
+    if(expSel.value==="png") setTimeout(function(){ pngWrap.scrollIntoView({block:"nearest"}); }, 60);
+  });
   render();
 };
 
@@ -242,10 +263,13 @@ BUILDERS["css-noise-generator"]=function(root){
   var row=btnRow(); row.appendChild(btn("Copy CSS",true,function(){ copyText(out.textContent); })); p.appendChild(row); render();
 };
 
-BUILDERS["svg-tools"]=function(root){
+BUILDERS["svg-tools"]=function(root, preset){
+  var showStats=preset&&preset.tab==="stats";
   var fill=p8ColorInput("#e7549a"); var wIn=numInput(400);
+  var statsPanel=panel("SVG stats"); var statsOut=outBox(); statsPanel.appendChild(statsOut);
   var shell=p8SvgShell(root,"SVG editor — recolour, resize, export", function(svg, out, m, stats, prev){
     out.textContent=svg;
+    statsOut.textContent=svgStatsText(svg);
   });
   var p2=panel("Recolour & export"); p2.appendChild(field("Replace the first fill colour with",fill)); p2.appendChild(field("Export width (px, for PNG)",wIn));
   var m2=msgBox(); var row=btnRow();
@@ -253,6 +277,18 @@ BUILDERS["svg-tools"]=function(root){
   row.appendChild(btn("Download SVG",false,function(){ downloadText(shell.ta.value,"edited.svg","image/svg+xml"); }));
   row.appendChild(btn("Download PNG",false,function(){ var svg=shell.ta.value; var img=new Image(); var url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"})); img.onload=function(){ var w=p8Num(wIn.value,400); var h=Math.round(w*(img.height/Math.max(1,img.width))); var cv=el("canvas"); cv.width=w; cv.height=h||w; cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); cv.toBlob(function(b){ download(b,"svg-export.png"); }); }; img.src=url; }));
   p2.appendChild(row); p2.appendChild(m2); root.appendChild(p2);
+  root.appendChild(statsPanel);
+  if(showStats) setTimeout(function(){ statsPanel.scrollIntoView({block:"start"}); }, 60);
+  function svgStatsText(svg){
+    var doc; try{ doc=new DOMParser().parseFromString(svg,"image/svg+xml"); }catch(e){ return "Could not parse SVG: "+e.message; }
+    var svgEl=doc.querySelector("svg"); if(!svgEl) return "No <svg> root element found.";
+    var counts={}; Array.prototype.forEach.call(doc.querySelectorAll("*"), function(n){ counts[n.tagName]=(counts[n.tagName]||0)+1; });
+    var lines=["viewBox:  "+(svgEl.getAttribute("viewBox")||"—"), "width:    "+(svgEl.getAttribute("width")||"—"), "height:   "+(svgEl.getAttribute("height")||"—"), "", "Elements:"];
+    Object.keys(counts).sort().forEach(function(k){ lines.push("  <"+k+"> × "+counts[k]); });
+    var fills={}; (svg.match(/fill="[^"]*"/g)||[]).forEach(function(f){ fills[f]=(fills[f]||0)+1; });
+    var fk=Object.keys(fills); if(fk.length){ lines.push("", "Fills:"); fk.slice(0,12).forEach(function(k){ lines.push("  "+k+" × "+fills[k]); }); }
+    return lines.join("\n");
+  }
 };
 
 BUILDERS["svg-optimizer"]=function(root){

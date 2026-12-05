@@ -1,4 +1,4 @@
-/* Toolnest — Developer tools — 108 builders
+/* Toolnest — Developer tools — 109 builders
    Split from the single-file app. Code moved verbatim, not rewritten.
    Classic scripts, loaded in order by index.html; globals are shared.
 */
@@ -93,14 +93,17 @@ BUILDERS["diff-checker"]=function(root){
 
 
 /* ---- Base64 ---- */
-BUILDERS["base64"]=function(root){
+BUILDERS["base64"]=function(root, preset){
+  var decodeMode=preset && preset.mode==="decode";
   var p=panel("Encode & decode Base64");
-  var input=area("Type or paste text…"); input.value="Hello from Toolnest — everything stays in your browser.";
+  var input=area("Type or paste text…"); input.value=decodeMode?"SGVsbG8sIFdvcmxkIQ==":"Hello from Toolnest — everything stays in your browser.";
   var urlSafe=el("input"); urlSafe.type="checkbox";
   var ul=el("label","ck"); ul.appendChild(urlSafe); ul.appendChild(document.createTextNode(" URL-safe alphabet (− and _ instead of + and /)"));
   p.appendChild(field("Text", input)); p.appendChild(ul);
   var fi=fileInput("");
   p.appendChild(field("…or encode a file to Base64", fi, "Files are read locally. Large files produce very long output."));
+  var modeSel=select([["enc","Encode text → Base64"],["dec","Decode Base64 → text"]], decodeMode?"dec":"enc");
+  p.appendChild(field("Mode", modeSel));
   var out=outBox(); var m=msgBox();
   function toB64(str){
     var bytes=new TextEncoder().encode(str), bin="";
@@ -114,9 +117,12 @@ BUILDERS["base64"]=function(root){
     for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
+  function doEncode(){ try{ out.textContent=toB64(input.value); hideMsg(m); }catch(e){ msg(m,"err","Encoding failed: "+e.message); } }
+  function doDecode(){ try{ out.textContent=fromB64(input.value); hideMsg(m); }catch(e){ msg(m,"err","That isn’t valid Base64: "+e.message); } }
+  modeSel.addEventListener("change", function(){ if(modeSel.value==="dec") doDecode(); else doEncode(); });
   var row=btnRow();
-  row.appendChild(btn("Encode →", true, function(){ try{ out.textContent=toB64(input.value); hideMsg(m); }catch(e){ msg(m,"err","Encoding failed: "+e.message); } }));
-  row.appendChild(btn("← Decode", true, function(){ try{ out.textContent=fromB64(input.value); hideMsg(m); }catch(e){ msg(m,"err","That isn’t valid Base64: "+e.message); } }));
+  row.appendChild(btn("Encode →", true, function(){ modeSel.value="enc"; doEncode(); }));
+  row.appendChild(btn("← Decode", true, function(){ modeSel.value="dec"; doDecode(); }));
   row.appendChild(btn("Copy result", false, function(){ if(out.textContent) copyText(out.textContent); }));
   row.appendChild(btn("Use result as input", false, function(){ if(out.textContent){ input.value=out.textContent; out.textContent=""; } }));
   p.appendChild(row); p.appendChild(out); p.appendChild(m);
@@ -127,6 +133,7 @@ BUILDERS["base64"]=function(root){
     reader.readAsDataURL(f);
   });
   root.appendChild(p);
+  if(decodeMode) doDecode();
 };
 
 
@@ -242,15 +249,15 @@ BUILDERS["unicode-inspector"]=function(root){ textTool(root,{title:"Inspect char
 /* ---------- Encoders & decoders ---------- */
 BUILDERS["base64-decode"]=function(root){ textTool(root,{title:"Decode Base64 to text", sample:"SGVsbG8sIFdvcmxkIQ==", controls:function(c,ctx,r){ ctrlCheck(c,"URL-safe alphabet (- and _)","urlsafe",ctx,r,false); }, transform:function(txt,ctx){ var bytes=vBytesFromB64(txt, ctx.options.urlsafe); var text; try{ text=new TextDecoder("utf-8",{fatal:true}).decode(bytes); }catch(e){ text=vText(bytes); return {text:text, stats:kvStats([[bytes.length,"Bytes decoded"]]), msg:"Decoded, but the bytes aren't clean UTF-8 text — invalid sequences were replaced. It may be binary data.", msgKind:"info"}; } return {text:text, stats:kvStats([[bytes.length,"Bytes decoded"],[text.length,"Characters"]])}; }}); };
 
-BUILDERS["url-encoder"]=function(root){ textTool(root,{title:"Percent-encode a URL or component", sample:"https://example.com/search?q=fish & chips#top", controls:function(c,ctx,r){ ctrlSelect(c,"Mode",[["component","Component — encode everything reserved (encodeURIComponent)"],["full","Full URL — keep : / ? # & = (encodeURI)"],["all","Aggressive — encode every non-alphanumeric byte"]],"mode",ctx,r,"component"); }, transform:function(txt,ctx){ if(ctx.options.mode==="full") return encodeURI(txt); if(ctx.options.mode==="all"){ return Array.prototype.map.call(vBytes(txt), function(b){ var ch=String.fromCharCode(b); return /[A-Za-z0-9\-._~]/.test(ch)? ch : "%"+b.toString(16).toUpperCase().padStart(2,"0"); }).join(""); } return encodeURIComponent(txt); }}); };
+BUILDERS["url-encoder"]=function(root, preset){ var dec=preset && preset.mode==="decode"; textTool(root,{title:"Encode / decode a URL", sample:dec?"https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dfish%20%26%20chips":"https://example.com/search?q=fish & chips#top", controls:function(c,ctx,r){ ctrlSelect(c,"Direction",[["enc","Encode"],["dec","Decode"]],"dir",ctx,r,dec?"dec":"enc"); ctrlSelect(c,"Encode mode",[["component","Component — encode everything reserved (encodeURIComponent)"],["full","Full URL — keep : / ? # & = (encodeURI)"],["all","Aggressive — encode every non-alphanumeric byte"]],"mode",ctx,r,"component"); }, transform:function(txt,ctx){ if(ctx.options.dir==="dec"){ try{ return decodeURIComponent(txt); }catch(e){ var bytes=[]; for(var i=0;i<txt.length;i++){ if(txt[i]==="%"&&/^[0-9a-fA-F]{2}$/.test(txt.substr(i+1,2))){ bytes.push(parseInt(txt.substr(i+1,2),16)); i+=2; } else { var b=vBytes(txt[i]); for(var j=0;j<b.length;j++) bytes.push(b[j]); } } return vText(new Uint8Array(bytes)); } } if(ctx.options.mode==="full") return encodeURI(txt); if(ctx.options.mode==="all"){ return Array.prototype.map.call(vBytes(txt), function(b){ var ch=String.fromCharCode(b); return /[A-Za-z0-9\-._~]/.test(ch)? ch : "%"+b.toString(16).toUpperCase().padStart(2,"0"); }).join(""); } return encodeURIComponent(txt); }}); };
 
 BUILDERS["url-decoder"]=function(root){ textTool(root,{title:"Decode a percent-encoded URL", sample:"https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dfish%2520%2526%2520chips", transform:function(txt){ try{ return decodeURIComponent(txt); }catch(e){ var bytes=[]; for(var i=0;i<txt.length;i++){ if(txt[i]==="%"&&/^[0-9a-fA-F]{2}$/.test(txt.substr(i+1,2))){ bytes.push(parseInt(txt.substr(i+1,2),16)); i+=2; } else { var b=vBytes(txt[i]); for(var j=0;j<b.length;j++) bytes.push(b[j]); } } return vText(new Uint8Array(bytes)); } }}); };
 
-BUILDERS["html-entities"]=function(root){ textTool(root,{title:"Encode HTML entities", sample:"Fish & Chips <tag> “quoted” — © 2026", controls:function(c,ctx,r){ ctrlSelect(c,"Reference style",[["named","Named where one exists (&copy;)"],["decimal","Decimal (&#169;)"],["hex","Hexadecimal (&#xA9;)"]],"mode",ctx,r,"named"); }, transform:function(txt,ctx){ return txt.split("").map(function(ch){ var cp=ch.codePointAt(0); if(ctx.options.mode==="decimal") return (V_ENTITIES[ch]&&cp<128&&ch!==" ")? ch : (cp>126||ch==="&"||ch==="<"||ch===">"||ch==='"'||ch==="'")? "&#"+cp+";" : ch; if(ctx.options.mode==="hex") return (cp>126||ch==="&"||ch==="<"||ch===">"||ch==='"'||ch==="'")? "&#x"+cp.toString(16).toUpperCase()+";" : ch; if(V_ENTITIES[ch]) return V_ENTITIES[ch]; if(cp>126) return "&#"+cp+";"; return ch; }).join(""); }}); };
+BUILDERS["html-entities"]=function(root, preset){ var dec=preset && preset.mode==="decode"; textTool(root,{title:"Encode / decode HTML entities", sample:dec?"Fish &amp; Chips &lt;tag&gt; &copy; 2026 &#8212; &#x2713;":"Fish & Chips <tag> “quoted” — © 2026", controls:function(c,ctx,r){ ctrlSelect(c,"Direction",[["enc","Encode"],["dec","Decode"]],"dir",ctx,r,dec?"dec":"enc"); ctrlSelect(c,"Reference style",[["named","Named where one exists (&copy;)"],["decimal","Decimal (&#169;)"],["hex","Hexadecimal (&#xA9;)"]],"mode",ctx,r,"named"); }, transform:function(txt,ctx){ if(ctx.options.dir==="dec"){ var ta=document.createElement("textarea"); ta.innerHTML=txt; return ta.value; } return txt.split("").map(function(ch){ var cp=ch.codePointAt(0); if(ctx.options.mode==="decimal") return (V_ENTITIES[ch]&&cp<128&&ch!==" ")? ch : (cp>126||ch==="&"||ch==="<"||ch===">"||ch==='"'||ch==="'")? "&#"+cp+";" : ch; if(ctx.options.mode==="hex") return (cp>126||ch==="&"||ch==="<"||ch===">"||ch==='"'||ch==="'")? "&#x"+cp.toString(16).toUpperCase()+";" : ch; if(V_ENTITIES[ch]) return V_ENTITIES[ch]; if(cp>126) return "&#"+cp+";"; return ch; }).join(""); }}); };
 
 BUILDERS["html-decode"]=function(root){ textTool(root,{title:"Decode HTML entities", sample:"Fish &amp; Chips &lt;tag&gt; &copy; 2026 &#8212; &#x2713;", transform:function(txt){ var ta=document.createElement("textarea"); ta.innerHTML=txt; return ta.value; }}); };
 
-BUILDERS["hex-encoder"]=function(root){ textTool(root,{title:"Encode text as hex", sample:"Hello, World!", controls:function(c,ctx,r){ ctrlSelect(c,"Separator",[[" ","Space"],["","None"],[",","Comma"],["0x","0x prefix per byte"]],"sep",ctx,r," "); ctrlCheck(c,"Uppercase A–F","upper",ctx,r,false); }, transform:function(txt,ctx){ var bytes=vBytes(txt); var parts=Array.prototype.map.call(bytes,function(b){ var x=b.toString(16); if(x.length<2) x="0"+x; return ctx.options.upper? x.toUpperCase():x; }); if(ctx.options.sep==="0x") return parts.map(function(x){ return "0x"+x; }).join(" "); return parts.join(ctx.options.sep); }}); };
+BUILDERS["hex-encoder"]=function(root, preset){ var dec=preset && preset.mode==="decode"; textTool(root,{title:"Encode / decode hex", sample:dec?"48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21":"Hello, World!", controls:function(c,ctx,r){ ctrlSelect(c,"Direction",[["enc","Encode"],["dec","Decode"]],"dir",ctx,r,dec?"dec":"enc"); ctrlSelect(c,"Separator",[[" ","Space"],["","None"],[",","Comma"],["0x","0x prefix per byte"]],"sep",ctx,r," "); ctrlCheck(c,"Uppercase A–F","upper",ctx,r,false); }, transform:function(txt,ctx){ if(ctx.options.dir==="dec"){ var db=vParseHex(txt); try{ return new TextDecoder("utf-8",{fatal:true}).decode(db); }catch(e){ return vText(db); } } var bytes=vBytes(txt); var parts=Array.prototype.map.call(bytes,function(b){ var x=b.toString(16); if(x.length<2) x="0"+x; return ctx.options.upper? x.toUpperCase():x; }); if(ctx.options.sep==="0x") return parts.map(function(x){ return "0x"+x; }).join(" "); return parts.join(ctx.options.sep); }}); };
 
 BUILDERS["hex-decoder"]=function(root){ textTool(root,{title:"Decode hex to text", sample:"48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21", transform:function(txt){ var bytes=vParseHex(txt); try{ return new TextDecoder("utf-8",{fatal:true}).decode(bytes); }catch(e){ return vText(bytes); } }}); };
 
@@ -278,9 +285,9 @@ BUILDERS["nanoid-generator"]=function(root){ textTool(root,{title:"Generate Nano
 
 BUILDERS["random-string"]=function(root){ textTool(root,{title:"Generate random strings", hideInput:true, manual:true, actionLabel:"Generate strings", controls:function(c,ctx,r){ ctrlNum(c,"Length","len",ctx,r,16); ctrlNum(c,"How many","count",ctx,r,10); ctrlCheck(c,"Lowercase a–z","lower",ctx,r,true); ctrlCheck(c,"Uppercase A–Z","upper",ctx,r,true); ctrlCheck(c,"Digits 0–9","digits",ctx,r,true); ctrlCheck(c,"Symbols !@#$…","symbols",ctx,r,false); ctrlCheck(c,"Exclude look-alikes (0 O 1 l I)","noambi",ctx,r,false); }, transform:function(txt,ctx){ var a=""; if(ctx.options.lower) a+="abcdefghijklmnopqrstuvwxyz"; if(ctx.options.upper) a+="ABCDEFGHIJKLMNOPQRSTUVWXYZ"; if(ctx.options.digits) a+="0123456789"; if(ctx.options.symbols) a+="!@#$%^&*()-_=+[]{}<>?"; if(ctx.options.noambi) a=a.replace(/[0O1lI]/g,""); if(!a) throw new Error("Pick at least one character set."); var len=Math.max(1,Math.min(512,ctx.options.len||16)), count=Math.max(1,Math.min(500,ctx.options.count||10)); var out=[]; for(var i=0;i<count;i++) out.push(vRandString(len,a)); return out.join("\n"); }}); };
 
-BUILDERS["secret-generator"]=function(root){ textTool(root,{title:"Generate a secret / token", hideInput:true, manual:true, actionLabel:"Generate secrets", controls:function(c,ctx,r){ ctrlSelect(c,"Entropy",[["16","16 bytes (128-bit)"],["24","24 bytes (192-bit)"],["32","32 bytes (256-bit)"],["48","48 bytes (384-bit)"],["64","64 bytes (512-bit)"]],"bytes",ctx,r,"32"); ctrlSelect(c,"Format",[["hex","Hexadecimal"],["b64","Base64"],["b64url","Base64 URL-safe"]],"fmt",ctx,r,"hex"); ctrlNum(c,"How many","count",ctx,r,5); }, transform:function(txt,ctx){ var n=parseInt(ctx.options.bytes,10), count=Math.max(1,Math.min(100,ctx.options.count||5)); var out=[]; for(var i=0;i<count;i++){ var b=new Uint8Array(n); crypto.getRandomValues(b); out.push(ctx.options.fmt==="hex"? vHex(b,"",false) : ctx.options.fmt==="b64url"? vB64UrlFromBytes(b) : vB64FromBytes(b)); } return out.join("\n"); }}); };
+BUILDERS["secret-generator"]=function(root, preset){ var fmt0=(preset && preset.format==="base64")?"b64":"hex"; textTool(root,{title:"Generate a secret / token", hideInput:true, manual:true, actionLabel:"Generate secrets", controls:function(c,ctx,r){ ctrlSelect(c,"Entropy",[["16","16 bytes (128-bit)"],["24","24 bytes (192-bit)"],["32","32 bytes (256-bit)"],["48","48 bytes (384-bit)"],["64","64 bytes (512-bit)"]],"bytes",ctx,r,"32"); ctrlSelect(c,"Format",[["hex","Hexadecimal"],["b64","Base64"],["b64url","Base64 URL-safe"]],"fmt",ctx,r,fmt0); ctrlSelect(c,"Hex separator",[["","None"],[" ","Space"],["-", "Hyphen -"],[":","Colon :"]],"hexsep",ctx,r,""); ctrlCheck(c,"Uppercase hex (A–F)","hexupper",ctx,r,false); ctrlCheck(c,"0x prefix (hex)","hex0x",ctx,r,false); ctrlCheck(c,"Unpadded Base64 (strip trailing =)","b64nopad",ctx,r,false); ctrlNum(c,"How many","count",ctx,r,5); }, transform:function(txt,ctx){ var n=parseInt(ctx.options.bytes,10), count=Math.max(1,Math.min(100,ctx.options.count||5)); var out=[]; for(var i=0;i<count;i++){ var b=new Uint8Array(n); crypto.getRandomValues(b); if(ctx.options.fmt==="hex"){ var h=vHex(b, ctx.options.hexsep||"", !!ctx.options.hexupper); if(ctx.options.hex0x) h="0x"+h; out.push(h); } else { var s=ctx.options.fmt==="b64url"? vB64UrlFromBytes(b) : vB64FromBytes(b); if(ctx.options.b64nopad) s=s.replace(/=+$/,""); out.push(s); } } return out.join("\n"); }}); };
 
-BUILDERS["sql-formatter"]=function(root){ textTool(root,{title:"Format SQL", sample:"select id, name, email from users where active = 1 and created_at > '2026-01-01' order by name limit 50", controls:function(c,ctx,r){ ctrlCheck(c,"Indent SELECT list items","indent",ctx,r,true); }, transform:function(txt,ctx){ var out=vFormatSql(txt); if(!ctx.options.indent) out=out.replace(/\n  /g,"\n"); return out; }}); };
+BUILDERS["sql-formatter"]=function(root, preset){ var min=preset && preset.mode==="minify"; textTool(root,{title:"Format / minify SQL", sample:"select id, name, email from users where active = 1 and created_at > '2026-01-01' order by name limit 50", controls:function(c,ctx,r){ ctrlSelect(c,"Mode",[["format","Format"],["minify","Minify"]],"mode",ctx,r,min?"minify":"format"); ctrlCheck(c,"Indent SELECT list items","indent",ctx,r,true); }, transform:function(txt,ctx){ if(ctx.options.mode==="minify"){ var s=txt.replace(/\/\*[\s\S]*?\*\//g," ").replace(/--[^\n]*/g," ").replace(/\s+/g," ").replace(/\s*([(),;=<>])\s*/g,"$1").trim(); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; } var out=vFormatSql(txt); if(!ctx.options.indent) out=out.replace(/\n  /g,"\n"); return out; }}); };
 
 BUILDERS["sql-minifier"]=function(root){ textTool(root,{title:"Minify SQL", sample:"SELECT id, name\nFROM users -- active users only\nWHERE active = 1\n  AND name LIKE 'A%';", transform:function(txt){ var s=txt.replace(/\/\*[\s\S]*?\*\//g," ").replace(/--[^\n]*/g," ").replace(/\s+/g," ").replace(/\s*([(),;=<>])\s*/g,"$1").trim(); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; }}); };
 
@@ -290,15 +297,17 @@ BUILDERS["xml-formatter"]=function(root){ textTool(root,{title:"Format XML", sam
 
 BUILDERS["xml-validator"]=function(root){ textTool(root,{title:"Validate XML", sample:'<note><to>Ada</to><from>Bob</from><body>Meet at 9</body></note>', transform:function(txt){ var r=vParseXml(txt); if(r.err) return {text:"✗ Invalid XML\n\nParser error: "+r.err, msg:"The document is not well-formed.", msgKind:"err"}; var rootEl=r.doc.documentElement; var counts={}; (function walk(n,d){ if(n.nodeType===1){ counts[n.tagName]=(counts[n.tagName]||0)+1; for(var i=0;i<n.childNodes.length;i++) walk(n.childNodes[i],d+1); } })(r.doc,0); var lines=["✓ Well-formed XML","", "Root element: <"+rootEl.tagName+">", "Elements: "+Object.keys(counts).reduce(function(a,k){return a+counts[k];},0)+" ("+Object.keys(counts).length+" distinct tags)","", "Tag counts:"]; Object.keys(counts).sort().forEach(function(k){ lines.push("  <"+k+"> × "+counts[k]); }); return {text:lines.join("\n"), msg:"Well-formed — note this checks syntax, not a DTD/XSD schema.", msgKind:"ok"}; }}); };
 
-BUILDERS["html-formatter"]=function(root){ textTool(root,{title:"Format HTML", sample:'<div class="card"><h1>Hello</h1><p>Some <b>bold</b> text</p><ul><li>One</li><li>Two</li></ul></div>', transform:function(txt){ return vFormatHtml(txt,2); }}); };
+BUILDERS["html-formatter"]=function(root, preset){ var min=preset && preset.mode==="minify"; textTool(root,{title:"Format / minify HTML", sample:'<div class="card"><h1>Hello</h1><p>Some <b>bold</b> text</p><ul><li>One</li><li>Two</li></ul></div>', controls:function(c,ctx,r){ ctrlSelect(c,"Mode",[["format","Format"],["minify","Minify"]],"mode",ctx,r,min?"minify":"format"); }, transform:function(txt,ctx){ if(ctx.options.mode==="minify"){ var keep=[]; var s=txt.replace(/<(pre|textarea|script|style)[\s\S]*?<\/\1>/gi,function(m){ keep.push(m); return "\u0003"+(keep.length-1)+"\u0004"; }); s=s.replace(/<!--[\s\S]*?-->/g,"").replace(/>\s+</g,"><").replace(/\s{2,}/g," ").trim(); s=s.replace(/\u0003(\d+)\u0004/g,function(m,i){ return keep[+i]; }); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; } return vFormatHtml(txt,2); }}); };
 
 BUILDERS["html-minifier"]=function(root){ textTool(root,{title:"Minify HTML", sample:"<!-- header -->\n<div class=\"card\">\n  <h1>Hello</h1>\n  <pre>  keep   this  </pre>\n  <p>Some   text</p>\n</div>", transform:function(txt){ var keep=[]; var s=txt.replace(/<(pre|textarea|script|style)[\s\S]*?<\/\1>/gi,function(m){ keep.push(m); return "\u0003"+(keep.length-1)+"\u0004"; }); s=s.replace(/<!--[\s\S]*?-->/g,"").replace(/>\s+</g,"><").replace(/\s{2,}/g," ").trim(); s=s.replace(/\u0003(\d+)\u0004/g,function(m,i){ return keep[+i]; }); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; }}); };
 
-BUILDERS["css-formatter"]=function(root){ textTool(root,{title:"Format CSS", sample:".card{color:#333;margin:0 auto;padding:8px 16px}.card h1{font-size:24px}", transform:function(txt){ return vCssBlocks(txt).map(function(b){ return b.sel+" {\n"+b.body.map(function(d){ var p=d.split(":"); return "  "+p[0].trim()+": "+p.slice(1).join(":").trim()+";"; }).join("\n")+"\n}"; }).join("\n\n"); }}); };
+BUILDERS["css-formatter"]=function(root, preset){ var min=preset && preset.mode==="minify"; textTool(root,{title:"Format / minify CSS", sample:".card{color:#333;margin:0 auto;padding:8px 16px}.card h1{font-size:24px}", controls:function(c,ctx,r){ ctrlSelect(c,"Mode",[["format","Format"],["minify","Minify"]],"mode",ctx,r,min?"minify":"format"); }, transform:function(txt,ctx){ if(ctx.options.mode==="minify"){ var s=txt.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s+/g," ").replace(/\s*([{}:;,>~+])\s*/g,"$1").replace(/;}/g,"}").trim(); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; } return vCssBlocks(txt).map(function(b){ return b.sel+" {\n"+b.body.map(function(d){ var p=d.split(":"); return "  "+p[0].trim()+": "+p.slice(1).join(":").trim()+";"; }).join("\n")+"\n}"; }).join("\n\n"); }}); };
 
 BUILDERS["css-minifier"]=function(root){ textTool(root,{title:"Minify CSS", sample:"/* theme */\n.card {\n  color: #333;\n  margin: 0 auto;\n}", transform:function(txt){ var s=txt.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s+/g," ").replace(/\s*([{}:;,>~+])\s*/g,"$1").replace(/;}/g,"}").trim(); return {text:s, stats:kvStats([[txt.length,"Before"],[s.length,"After"],[txt.length? Math.round(100*(1-s.length/txt.length))+"%":"—","Saved"]])}; }}); };
 
-BUILDERS["html-playground"]=function(root){ vPlayground(root,{title:"HTML playground", inputLabel:"HTML document (CSS & JS welcome)", live:true, height:340, sample:'<!DOCTYPE html>\n<html>\n<head><style>\n  body { font-family: system-ui; padding: 24px; }\n  .card { border: 2px solid #333; border-radius: 12px; padding: 16px; max-width: 320px; }\n  button { background: #111; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; }\n</style></head>\n<body>\n  <div class="card">\n    <h1>Hello, playground</h1>\n    <p>Edit the code — the preview updates live.</p>\n    <button onclick="this.textContent=\'Clicked!\'">Click me</button>\n  </div>\n</body>\n</html>', doc:function(code){ return code; }}); };
+BUILDERS["html-playground"]=function(root, preset){
+  if(preset && preset.mode==="css"){ BUILDERS["css-playground"](root); var ta=root.querySelector("textarea"); if(ta) ta.focus(); return; }
+  vPlayground(root,{title:"HTML playground", inputLabel:"HTML document (CSS & JS welcome)", live:true, height:340, sample:'<!DOCTYPE html>\n<html>\n<head><style>\n  body { font-family: system-ui; padding: 24px; }\n  .card { border: 2px solid #333; border-radius: 12px; padding: 16px; max-width: 320px; }\n  button { background: #111; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; }\n</style></head>\n<body>\n  <div class="card">\n    <h1>Hello, playground</h1>\n    <p>Edit the code — the preview updates live.</p>\n    <button onclick="this.textContent=\'Clicked!\'">Click me</button>\n  </div>\n</body>\n</html>', doc:function(code){ return code; }}); };
 
 BUILDERS["css-playground"]=function(root){ vPlayground(root,{title:"CSS playground — styles apply to the demo page", inputLabel:"Your CSS", live:true, height:340, sample:"body { background: #fdf6e3; }\nh1 { color: #b58900; letter-spacing: -0.5px; }\n.card { background: white; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 20px; }\nbutton { background: #268bd2; border-radius: 999px; }", doc:function(css){ return '<!DOCTYPE html><html><head><style>body{font-family:system-ui;padding:24px;margin:0}button{background:#111;color:#fff;border:0;padding:8px 14px}input{padding:6px}</style><style>'+css.replace(/<\/style/gi,"<\\/style")+'</style></head><body><h1>Demo heading</h1><p class="card">A demo card with a paragraph of text and a <a href="#">link</a>.</p><button>Button</button> <input placeholder="Input field"><ul><li>List item one</li><li>List item two</li></ul></body></html>'; }}); };
 
@@ -679,6 +688,46 @@ BUILDERS["axios-generator"]=function(root){ vReqPanel(root,"Build an Axios reque
 
 BUILDERS["httpie-generator"]=function(root){ vReqPanel(root,"Build an HTTPie command", vGenHttpie, V_REQ_SAMPLE); };
 
+BUILDERS["http-request-generator"]=function(root, preset){
+  var fmt0="curl";
+  if(preset && preset.format==="fetch") fmt0="fetch";
+  else if(preset && preset.format==="axios") fmt0="axios";
+  else if(preset && preset.format==="httpie") fmt0="httpie";
+  var reverse0=preset && preset.format==="reverse";
+  var tabs=btnRow();
+  var buildWrap=el("div"), revWrap=el("div");
+  buildWrap.hidden=!!reverse0; revWrap.hidden=!reverse0;
+  var tabBuild=btn("Build a request", !reverse0, function(){ showBuild(); });
+  var tabRev=btn("Convert cURL → code", !!reverse0, function(){ showRev(); });
+  function showBuild(){ buildWrap.hidden=false; revWrap.hidden=true; tabBuild.classList.add("primary"); tabRev.classList.remove("primary"); }
+  function showRev(){ buildWrap.hidden=true; revWrap.hidden=false; tabRev.classList.add("primary"); tabBuild.classList.remove("primary"); }
+  tabs.appendChild(tabBuild); tabs.appendChild(tabRev);
+  root.appendChild(tabs); root.appendChild(buildWrap); root.appendChild(revWrap);
+  /* --- Build tab: one request form, output format picker --- */
+  var fmtSel=select([["curl","cURL"],["fetch","JavaScript fetch"],["axios","Axios"],["httpie","HTTPie"]], fmt0);
+  function genFor(r){ return fmtSel.value==="fetch"? vGenFetch(r) : fmtSel.value==="axios"? vGenAxios(r) : fmtSel.value==="httpie"? vGenHttpie(r) : vGenCurl(r); }
+  var reqPanel=vReqPanel(buildWrap,"Build a request", genFor, V_REQ_SAMPLE);
+  var reqPanelEl=buildWrap.querySelector(".panel");
+  if(reqPanelEl) reqPanelEl.insertBefore(field("Output format", fmtSel), reqPanelEl.children[1]||null);
+  fmtSel.addEventListener("change", function(){ reqPanel.run(); });
+  /* --- Reverse tab: paste a cURL command, get code back --- */
+  var rp=panel("Convert a cURL command");
+  var rInput=area("Paste a curl command…"); rInput.value="curl -X POST https://api.example.com/users -H \"Content-Type: application/json\" -H \"Authorization: Bearer <redacted>\" -d '{\"name\":\"Ada\"}'";
+  var rFmt=select([["fetch","JavaScript fetch"],["axios","Axios"],["httpie","HTTPie"],["curl","cURL (normalised)"]],"fetch");
+  rp.appendChild(field("cURL command", rInput)); rp.appendChild(field("Convert to", rFmt));
+  var rStats=el("div","kv"); rStats.hidden=true; rp.appendChild(rStats);
+  rp.appendChild(el("h3","","Converted")); var rOut=outBox(); rp.appendChild(rOut); var rM=msgBox();
+  function rRun(){
+    try{
+      var r=vParseCurl(rInput.value); hideMsg(rM);
+      rStats.hidden=false; rStats.innerHTML=kvStats([[r.method,"Method"],[r.headers.length,"Headers"],[r.body? r.body.length+" chars":"—","Body"]]);
+      rOut.textContent= rFmt.value==="fetch"? vGenFetch(r) : rFmt.value==="axios"? vGenAxios(r) : rFmt.value==="httpie"? vGenHttpie(r) : vGenCurl(r);
+    }catch(e){ rOut.textContent=""; rStats.hidden=true; msg(rM,"err",e.message); }
+  }
+  var rRow=btnRow(); rRow.appendChild(btn("Copy code", false, function(){ if(rOut.textContent) copyText(rOut.textContent); })); rp.appendChild(rRow); rp.appendChild(rM); revWrap.appendChild(rp);
+  rInput.addEventListener("input", rRun); rFmt.addEventListener("change", rRun); rRun();
+};
+
 BUILDERS["curl-converter"]=function(root){
   var p=panel("Convert a cURL command");
   var input=area("Paste a curl command…"); input.value="curl -X POST https://api.example.com/users -H \"Content-Type: application/json\" -H \"Authorization: Bearer TOKEN\" -d '{\"name\":\"Ada\"}'";
@@ -888,14 +937,16 @@ BUILDERS["chmod-calculator"]=function(root){
 BUILDERS["key-pair-generator"]=function(root){
   var algoSel;
   vKeyTool(root,{title:"Generate a key pair", pubName:"public-key.pem", privName:"private-key.pem",
-    controls:function(p){ algoSel=select([["ec256","ECDSA — NIST P-256"],["ec384","ECDSA — NIST P-384"],["rsa2048","RSA — 2048-bit"]],"ec256"); p.appendChild(field("Algorithm", algoSel)); },
+    controls:function(p){ algoSel=select([["ec256","ECDSA — NIST P-256"],["ec384","ECDSA — NIST P-384"],["rsa2048","RSA — 2048-bit"],["rsa4096","RSA — 4096-bit"]],"ec256"); p.appendChild(field("Algorithm", algoSel)); },
     generate:function(){
       var a=algoSel.value;
-      var alg= a==="rsa2048"? {name:"RSASSA-PKCS1-v1_5", modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:"SHA-256"} : {name:"ECDSA", namedCurve: a==="ec384"? "P-384":"P-256"};
-      var usages= a==="rsa2048"? ["sign","verify"] : ["sign","verify"];
-      return crypto.subtle.generateKey(alg, true, usages).then(function(pair){
+      var isRsa=a==="rsa2048"||a==="rsa4096";
+      var alg= isRsa? {name:"RSASSA-PKCS1-v1_5", modulusLength: a==="rsa4096"?4096:2048, publicExponent:new Uint8Array([1,0,1]), hash:"SHA-256"} : {name:"ECDSA", namedCurve: a==="ec384"? "P-384":"P-256"};
+      return crypto.subtle.generateKey(alg, true, ["sign","verify"]).then(function(pair){
         return Promise.all([crypto.subtle.exportKey("spki", pair.publicKey), crypto.subtle.exportKey("pkcs8", pair.privateKey), crypto.subtle.exportKey("jwk", pair.publicKey)]).then(function(r){
-          return {pub:vPem("PUBLIC KEY", r[0]), priv:vPem("PRIVATE KEY", r[1]), extra:"Public key JWK:\n"+JSON.stringify(r[2],null,2)};
+          return vSha("SHA-256", r[0]).then(function(fp){
+            return {pub:vPem("PUBLIC KEY", r[0]), priv:vPem("PRIVATE KEY", r[1]), extra:"SHA-256 fingerprint of public key (DER):\n"+fp.match(/.{2}/g).join(":")+"\n\nPublic key JWK:\n"+JSON.stringify(r[2],null,2)};
+          });
         });
       });
     }});
@@ -1200,7 +1251,7 @@ BUILDERS["code-to-image"]=function(root){
 
 BUILDERS["og-image-maker"]=function(root){
   var p=panel("Open Graph image — 1200 × 630");
-  var title=textInput("Big headline","How the 547 tools get built");
+  var title=textInput("Big headline","How the 371 tools get built");
   var sub=textInput("Supporting line","A phased, clean-room rebuild — everything runs in the browser.");
   var foot=textInput("Site / author line","toolnest.example");
   var bg=document.createElement("input"); bg.type="color"; bg.value="#111827";
