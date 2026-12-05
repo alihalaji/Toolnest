@@ -7,6 +7,17 @@
 
 
 /* ================= HELPERS ================= */
+/* Shared page scroll lock (menu, palette, language sheet share it).
+   The lock toggles overflow on <html>, not <body>: since the stylesheet
+   puts overflow-x:clip on html, body's overflow no longer propagates to
+   the viewport, so body overflow:hidden alone does not stop scrolling.
+   Counted, so nested overlays (menu -> language sheet) stay locked until
+   the last one closes. */
+var __pageLocks=0;
+function lockPageScroll(){ if(__pageLocks++===0) document.documentElement.style.overflow="hidden"; }
+function unlockPageScroll(){ if(__pageLocks>0 && --__pageLocks===0) document.documentElement.style.overflow=""; }
+window.__lockPageScroll=lockPageScroll; window.__unlockPageScroll=unlockPageScroll;
+
 function $(s, r){ return (r||document).querySelector(s); }
 
 function $all(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
@@ -126,9 +137,9 @@ function openSearchItem(item){
 /* ================= COMMAND PALETTE ================= */
 var palSel=0, palItems=[];
 
-function openPalette(){ var p=$("#palette"); p.hidden=false; $("#paletteInput").value=""; renderPalette(""); setTimeout(function(){ $("#paletteInput").focus(); },30); document.body.style.overflow="hidden"; }
+function openPalette(){ var p=$("#palette"); if(!p.hidden) return; p.hidden=false; $("#paletteInput").value=""; renderPalette(""); setTimeout(function(){ $("#paletteInput").focus(); },30); lockPageScroll(); }
 
-function closePalette(){ $("#palette").hidden=true; document.body.style.overflow=""; }
+function closePalette(){ var p=$("#palette"); if(p.hidden) return; p.hidden=true; unlockPageScroll(); }
 
 function renderPalette(q){
   palItems=searchTools(q, 9); palSel=0;
@@ -412,8 +423,9 @@ if(typeof BUILDERS!=="undefined") route();
   var btn=$("#menuBtn"), menu=$("#mobileMenu");
   if(!btn||!menu) return;
   var lastFocus=null;
-  var mmLangBtn=$("#mmLangBtn");
-  if(mmLangBtn) mmLangBtn.addEventListener("click", function(){ if(typeof openLangPicker==="function") openLangPicker(mmLangBtn); });
+  /* Note: #mmLangBtn's click is bound once in lang-picker.js. A second
+     binding here would call openLangPicker twice and toggle the sheet
+     straight back shut. */
   function syncLabels(){
     var map={mNavLive:"#navLive",mNavAll:"#navAll",mNavRecent:"#navRecent",mNavFav:"#navFav",mNavHow:"#navRoad"};
     Object.keys(map).forEach(function(id){ var src=$(map[id]), dst=$("#"+id); if(src&&dst) dst.textContent=src.textContent; });
@@ -427,7 +439,7 @@ if(typeof BUILDERS!=="undefined") route();
     menu.hidden=false;
     btn.setAttribute("aria-expanded","true");
     btn.setAttribute("aria-label","Close menu");
-    document.body.style.overflow="hidden";
+    lockPageScroll();
     var first=$(".mm-nav a", menu); if(first) first.focus();
   }
   function closeMenu(){
@@ -435,7 +447,7 @@ if(typeof BUILDERS!=="undefined") route();
     menu.hidden=true;
     btn.setAttribute("aria-expanded","false");
     btn.setAttribute("aria-label","Open menu");
-    document.body.style.overflow="";
+    unlockPageScroll();
     if(lastFocus&&lastFocus.focus) lastFocus.focus(); else btn.focus();
   }
   btn.addEventListener("click", function(){ if(menu.hidden) openMenu(); else closeMenu(); });

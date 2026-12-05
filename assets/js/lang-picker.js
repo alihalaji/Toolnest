@@ -88,11 +88,18 @@
     panel.style.top = top + "px";
   }
 
+  /* Sheet mode locks the page through the shared counter in app.js
+     (toggling overflow on <html> — body overflow no longer locks the
+     page since the stylesheet puts overflow-x:clip on html). The counter
+     keeps the page locked while the mobile menu underneath is still open. */
   function lockScroll(lock){
     if(!sheetMQ.matches) return;
-    var menu = document.getElementById("mobileMenu");
+    if(typeof window.__lockPageScroll === "function" && typeof window.__unlockPageScroll === "function"){
+      if(lock) window.__lockPageScroll(); else window.__unlockPageScroll();
+      return;
+    }
     if(lock){ document.body.style.overflow = "hidden"; }
-    else if(!menu || menu.hidden){ document.body.style.overflow = ""; }
+    else { document.body.style.overflow = ""; }
   }
 
   function openLangPicker(trigger){
