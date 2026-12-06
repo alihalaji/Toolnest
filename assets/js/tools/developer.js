@@ -1251,7 +1251,7 @@ BUILDERS["code-to-image"]=function(root){
 
 BUILDERS["og-image-maker"]=function(root){
   var p=panel("Open Graph image — 1200 × 630");
-  var title=textInput("Big headline","How the 371 tools get built");
+  var title=textInput("Big headline","How the 375 tools get built");
   var sub=textInput("Supporting line","A phased, clean-room rebuild — everything runs in the browser.");
   var foot=textInput("Site / author line","toolnest.example");
   var bg=document.createElement("input"); bg.type="color"; bg.value="#111827";

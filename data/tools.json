@@ -75,8 +75,8 @@
   },
   "listingCounts": {
     "developer": 135,
-    "images": 100,
-    "utilities": 92,
+    "images": 102,
+    "utilities": 93,
     "text": 70,
     "pdf": 63,
     "design": 45,
@@ -84,7 +84,7 @@
     "data": 38,
     "security": 36,
     "social": 33,
-    "business": 33,
+    "business": 34,
     "files": 17
   },
   "categoryOrder": [
@@ -117,6 +117,14 @@
       "icon": "compress",
       "desc": "Shrink JPG, PNG and WebP with a quality slider and live before/after sizes.",
       "kw": "compress shrink reduce image size jpg png webp"
+    },
+    {
+      "slug": "ocr-text",
+      "name": "OCR — Image to Text",
+      "cat": "images",
+      "icon": "type",
+      "desc": "Extract editable text from images and scanned PDFs, right in your browser. Optional searchable-PDF export.",
+      "kw": "ocr scan text image pdf recognise extract searchable"
     },
     {
       "slug": "image-convert",
@@ -4484,6 +4492,14 @@
       "kw": "invoice generator create bill pdf printable freelancer"
     },
     {
+      "slug": "resume-builder",
+      "name": "Résumé Builder",
+      "cat": "business",
+      "icon": "edit",
+      "desc": "Build a clean, ATS-friendly résumé and download it as a text-selectable PDF.",
+      "kw": "resume builder cv ats pdf curriculum vitae job application"
+    },
+    {
       "slug": "receipt-generator",
       "name": "Receipt Generator",
       "cat": "business",
@@ -5209,6 +5225,14 @@
       "kw": "pdf crop resize margins page size a4 letter"
     },
     {
+      "slug": "heic-to-jpg",
+      "name": "HEIC to JPG",
+      "cat": "images",
+      "icon": "convert",
+      "desc": "Convert iPhone HEIC photos to JPG or PNG, in bulk. Files never leave your device.",
+      "kw": "heic heif iphone convert jpg png batch apple photo"
+    },
+    {
       "slug": "screenshot-mockup",
       "name": "Screenshot Mockup",
       "cat": "images",
@@ -5249,6 +5273,14 @@
       "kw": "timer stopwatch countdown pomodoro focus time"
     },
     {
+      "slug": "batch-studio",
+      "name": "Batch Studio",
+      "cat": "utilities",
+      "icon": "merge",
+      "desc": "Run a whole recipe over many files at once — resize, compress, watermark and zip, or merge PDFs in one pass.",
+      "kw": "batch studio bulk multiple photos pdf merge resize compress watermark zip pipeline"
+    },
+    {
       "slug": "marketing-rates",
       "name": "Marketing Rates",
       "cat": "business",
@@ -5272,6 +5304,12 @@
     ],
     [
       "image-compress",
+      [
+        "images"
+      ]
+    ],
+    [
+      "ocr-text",
       [
         "images"
       ]
@@ -8358,6 +8396,12 @@
       ]
     ],
     [
+      "heic-to-jpg",
+      [
+        "images"
+      ]
+    ],
+    [
       "screenshot-mockup",
       [
         "images"
@@ -8476,6 +8520,12 @@
     ],
     [
       "invoice-generator",
+      [
+        "business"
+      ]
+    ],
+    [
+      "resume-builder",
       [
         "business"
       ]
@@ -8623,6 +8673,12 @@
     ],
     [
       "timers",
+      [
+        "utilities"
+      ]
+    ],
+    [
+      "batch-studio",
       [
         "utilities"
       ]
@@ -8811,8 +8867,8 @@
     {
       "n": "Phase 10",
       "t": "Scale — this page",
-      "d": "21 languages on top of English: the full interface, category and tool names and search localised in 22 locales (RTL for Arabic & Urdu), a language route for every tool, category and home page, per-page localised titles, descriptions, 22-way hreflang and JSON-LD, and a sitemap generated from the live registry — 371 tools become 12,498 URLs.",
-      "c": "12,498 URLs",
+      "d": "21 languages on top of English: the full interface, category and tool names and search localised in 22 locales (RTL for Arabic & Urdu), a language route for every tool, category and home page, per-page localised titles, descriptions, 22-way hreflang and JSON-LD, and a sitemap generated from the live registry — 375 tools become 12,586 URLs.",
+      "c": "12,586 URLs",
       "done": true,
       "now": true
     }

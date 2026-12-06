@@ -505,3 +505,20 @@ if(typeof BUILDERS!=="undefined") route();
   }, {threshold:0.08, rootMargin:"0px 0px -4% 0px"});
   targets.forEach(function(t){ t.classList.add("reveal"); io.observe(t); });
 })();
+
+/* ================= PWA: installable + offline =================
+   Registers sw.js (same-origin, so it works on static GitHub Pages).
+   The worker is network-first for HTML/JS/JSON/CSS, so a new deploy
+   reaches users on their next visit; offline, the cached shell serves.
+   No-ops on file:// and in browsers without service workers. */
+(function(){
+  if(!("serviceWorker" in navigator)) return;
+  if(location.protocol!=="http:" && location.protocol!=="https:") return;
+  var hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if(hadController) toast("Toolnest updated — reload for the newest version");
+  });
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){ /* offline-capable is best-effort */ });
+  });
+})();

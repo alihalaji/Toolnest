@@ -2,15 +2,15 @@
 
 Less busywork. More possibility.
 
-Toolnest is a small, everyday toolkit that lives in your browser. 371 free tools for images, PDFs, data, code, text, design, files, business, social, security and media — everything in one place, so you can get a small task done and move on with your day.
+Toolnest is a small, everyday toolkit that lives in your browser. 375 free tools for images, PDFs, data, code, text, design, files, business, social, security and media — everything in one place, so you can get a small task done and move on with your day.
 
 No sign-up. No uploads. Just get it done.
 
-The catalogue used to list 547 separate tools; many were one-button variants of the same job, so they were consolidated into 371 fuller tools — one Image Converter instead of ten format pairs, one Case Converter instead of eleven single-case tools, and so on. Old links still work: every former tool opens its workbench with the right option already selected.
+The catalogue used to list 547 separate tools; many were one-button variants of the same job, so they were consolidated into 375 fuller tools — one Image Converter instead of ten format pairs, one Case Converter instead of eleven single-case tools, and so on. Old links still work: every former tool opens its workbench with the right option already selected.
 
 ## How it works
 
-Open `index.html` in any modern browser and start typing what you need to do — "compress image", "merge PDFs", "format JSON" — or press Cmd/Ctrl+K to search all 371 tools.
+Open `index.html` in any modern browser and start typing what you need to do — "compress image", "merge PDFs", "format JSON" — or press Cmd/Ctrl+K to search all 375 tools.
 
 You can also drop a file anywhere on the page. Toolnest looks at the file and points you to the tools that work with it. Your files stay on your device the whole time; nothing is sent anywhere.
 
@@ -23,7 +23,7 @@ You can also drop a file anywhere on the page. Toolnest looks at the file and po
 - **Design & Business** — pick colours, make a palette or gradient, build an invoice, a quote or a receipt.
 - **Security & Media** — check a password, generate keys, trim audio, convert video, make a GIF.
 
-There is a full directory of all 371 tools on the All tools page, grouped into 12 categories.
+There is a full directory of all 375 tools on the All tools page, grouped into 12 categories.
 
 ## Privacy, by design
 
@@ -62,7 +62,7 @@ index.html            Small shell: page structure, styles and scripts, nothing e
 assets/
   css/main.css        All styles.
   js/
-    data.js           The tool catalogue, categories and directory (371 tools).
+    data.js           The tool catalogue, categories and directory (375 tools).
     i18n.js           Languages, UI strings and word dictionaries (22 languages).
     app.js            Search, command palette, routing, favourites and recents.
     shared.js         Shared helpers for building tool panels.
@@ -72,7 +72,7 @@ assets/
                       media — each holds that category's tools.
     scale.js          Localised pages, sitemap and robots downloads.
 data/
-  tools.json          The 371-tool catalogue as data (same values as data.js).
+  tools.json          The 375-tool catalogue as data (same values as data.js).
   i18n/<code>.json    One file per language: UI strings, category names, words.
 ```
 

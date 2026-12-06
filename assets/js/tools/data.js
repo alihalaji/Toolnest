@@ -176,16 +176,472 @@ BUILDERS["json-validator"]=function(root){
 
 /* ---------- JSON tools ---------- */
 BUILDERS["json-studio"]=function(root, preset){
-  jsonWorkbench(root,{title:"JSON Studio — format, stats & tree", sample:SAMPLE_JSON_NESTED, outputLabel:"Formatted JSON",
-    controls:function(c,ctx,r){ ctrlSelect(c,"Indent",[["2","2 spaces"],["4","4 spaces"],["\t","Tab"]],"indent",ctx,r,"2"); ctrlCheck(c,"Sort keys","sort",ctx,r,false); },
-    transform:function(val,ctx){
-      var v=ctx.options.sort? dSortDeep(val): val;
-      var s=dJsonStats(val);
-      var ind=ctx.options.indent==="\t"? "\t" : +ctx.options.indent;
-      return {text:JSON.stringify(v,null,ind), html:'<h3 style="margin:0 0 8px">Tree view</h3>'+dTreeHtml(val), stats:kvStats([[s.keys,"Keys"],[s.objects,"Objects"],[s.arrays,"Arrays"],[s.depth,"Max depth"],[s.strings+s.numbers+s.bools+s.nulls,"Scalar values"]]), msg:"Valid JSON."};
-    }});
-  /* Preset: {mode:"tree"} (json-viewer alias) — expand every tree node and bring it into view. */
+  var p=panel("JSON Studio — format, validate, explore & compare");
+  var SAMPLE_STUDIO='{"store":{"name":"Toolnest Books","location":"London","books":[{"title":"The Pragmatic Programmer","author":"Andrew Hunt","price":42.5,"inStock":true},{"title":"Clean Code","author":"Robert C. Martin","price":38,"inStock":true},{"title":"Structure and Interpretation of Computer Programs","author":"Harold Abelson","price":55.99,"inStock":false}],"tags":["programming","bestsellers"],"owner":{"name":"Ada","since":2019,"active":true},"meta":{"total":3,"currency":"GBP"}}}';
+  var fi=fileInput(".json,application/json");
+  var input=area("Paste JSON here…"); input.value=SAMPLE_STUDIO;
+  p.appendChild(field("Open a JSON file", fi));
+  p.appendChild(field("JSON input", input));
+  var indentSel=select([["2","2 spaces"],["4","4 spaces"],["\t","Tab"]],"2");
+  var sortCb=el("input"); sortCb.type="checkbox";
+  var sortLab=el("label","ck"); sortLab.appendChild(sortCb); sortLab.appendChild(document.createTextNode(" Sort keys A–Z"));
+  var ctrlRow=el("div"); ctrlRow.style.cssText="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:4px 0 2px";
+  ctrlRow.appendChild(field("Indentation", indentSel)); ctrlRow.appendChild(sortLab);
+  p.appendChild(ctrlRow);
+  var stats=el("div","kv"); stats.hidden=true; p.appendChild(stats);
+  var errBox=msgBox(); p.appendChild(errBox);
+  var row=btnRow();
+  var doc=null, parseErr=null, currentView="raw";
+  var qpQuery="$.store.books[*].title", diffBText='{"store":{"name":"Toolnest Books","location":"Oxford","books":[{"title":"The Pragmatic Programmer","author":"Andrew Hunt","price":42.5,"inStock":true},{"title":"Clean Code","author":"Robert C. Martin","price":39,"inStock":true},{"title":"Structure and Interpretation of Computer Programs","author":"Harold Abelson","price":55.99,"inStock":false}],"tags":["programming","bestsellers"],"owner":{"name":"Ada","since":2019,"active":true},"meta":{"total":4,"currency":"GBP"}}}';
+  var tblChoice=0, tblSortKey=null, tblSortAsc=true;
+  var exp={text:"", name:"", type:"text/plain;charset=utf-8"};
+
+  function indentVal(){ return indentSel.value==="\t"? "\t" : +indentSel.value; }
+  function renderStats(){
+    if(!doc){ stats.hidden=true; return; }
+    var s=dJsonStats(doc);
+    stats.hidden=false;
+    stats.innerHTML=kvStats([[s.keys,"Keys"],[s.objects,"Objects"],[s.arrays,"Arrays"],[s.depth,"Max depth"],[s.strings+s.numbers+s.bools+s.nulls,"Scalar values"]]);
+  }
+  function errLineCol(e, text){
+    if(/line \d+/i.test(e.message||"")) return ""; /* message already carries line/column */
+    var m2=/position (\d+)/i.exec(e.message||"");
+    if(m2){ var pos=+m2[1], upto=text.slice(0,pos); var line=upto.split("\n").length; var col=pos-upto.lastIndexOf("\n"); return " (line "+line+", column "+col+")"; }
+    var m3=/line (\d+) column (\d+)/i.exec(e.message||"");
+    if(m3) return " (line "+m3[1]+", column "+m3[2]+")";
+    return "";
+  }
+  function parse(){
+    var text=input.value;
+    if(!text.trim()){ doc=null; parseErr=null; hideMsg(errBox); stats.hidden=true; renderCurrent(); return; }
+    try{ doc=JSON.parse(text); parseErr=null; hideMsg(errBox); renderStats(); }
+    catch(e){ doc=null; parseErr=e; stats.hidden=true; msg(errBox,"err","Invalid JSON: "+e.message+errLineCol(e,text)); }
+    renderCurrent();
+  }
+  function formatDoc(minify){
+    if(!doc) return;
+    var v=sortCb.checked? dSortDeep(doc): doc;
+    input.value=minify? JSON.stringify(v) : JSON.stringify(v, null, indentVal());
+    parse();
+  }
+  row.appendChild(btn("Format", true, function(){ formatDoc(false); }));
+  row.appendChild(btn("Minify", false, function(){ formatDoc(true); }));
+  row.appendChild(btn("Load sample", false, function(){ input.value=SAMPLE_STUDIO; parse(); }));
+  row.appendChild(btn("Download .json", false, function(){ if(doc) downloadText(JSON.stringify(sortCb.checked? dSortDeep(doc): doc, null, indentVal()), "studio.json", "application/json"); }));
+  p.appendChild(row);
+
+  /* ---- view tabs ---- */
+  p.appendChild(el("h3","","Views"));
+  var tabs=btnRow(); tabs.id="json-studio-tabs";
+  var tabBtns={};
+  ["Raw","Tree","Table","Schema","JSONPath","Diff"].forEach(function(v){
+    var b=btn(v, v==="raw", function(){ setView(v.toLowerCase()); });
+    b.setAttribute("data-view", v.toLowerCase());
+    tabBtns[v.toLowerCase()]=b; tabs.appendChild(b);
+  });
+  p.appendChild(tabs);
+  var viewWrap=el("div"); viewWrap.id="json-studio-view"; viewWrap.style.marginTop="12px";
+  p.appendChild(viewWrap);
+  var viewMsg=msgBox(); p.appendChild(viewMsg);
+  function setView(v){
+    currentView=v;
+    Object.keys(tabBtns).forEach(function(k){ tabBtns[k].className="btn"+(k===v?" primary":""); });
+    renderCurrent();
+  }
+  function needDoc(){
+    if(doc) return true;
+    viewWrap.innerHTML='<p style="color:var(--ink2);font-size:13.5px;margin:4px 0">Fix the JSON error above to use this view.</p>';
+    return false;
+  }
+
+  /* ---- Tree (editable) ---- */
+  function parseEdited(text){
+    var t=String(text).trim();
+    if(t==="") return "";
+    try{ return JSON.parse(t); }catch(e){ return t; }
+  }
+  function getAt(path){ var cur=doc; for(var i=0;i<path.length;i++) cur=cur[path[i]]; return cur; }
+  function setAt(path, v){ var cur=doc; for(var i=0;i<path.length-1;i++) cur=cur[path[i]]; cur[path[path.length-1]]=v; }
+  function delAt(path){ var cur=doc; for(var i=0;i<path.length-1;i++) cur=cur[path[i]]; if(Array.isArray(cur)) cur.splice(path[path.length-1],1); else delete cur[path[path.length-1]]; }
+  function syncRaw(){ input.value=JSON.stringify(doc, null, 2); renderStats(); }
+  function treeNode(val, label, path){
+    var t=dType(val);
+    if(t==="object"||t==="array"){
+      var det=el("details"); det.open=true; det.style.marginLeft="16px";
+      var sum=el("summary"); sum.style.cursor="pointer"; sum.style.padding="2px 0";
+      sum.innerHTML="<b>"+esc(label)+"</b> <span class=\"chip\">"+(t==="array"? "array · "+val.length : "object · "+Object.keys(val).length+" keys")+"</span>";
+      det.appendChild(sum);
+      if(t==="array") val.forEach(function(x,i){ det.appendChild(treeNode(x, "["+i+"]", path.concat([i]))); });
+      else Object.keys(val).forEach(function(k){ det.appendChild(treeNode(val[k], k, path.concat([k]))); });
+      var addRow=el("div"); addRow.style.cssText="margin:6px 0 6px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center";
+      if(t==="object"){
+        var kIn=textInput("new key"); kIn.style.width="130px";
+        var vIn=textInput('value, e.g. "text" or 42'); vIn.style.width="180px";
+        addRow.appendChild(kIn); addRow.appendChild(vIn);
+        addRow.appendChild(btn("Add key", false, function(){
+          var k=kIn.value.trim(); if(!k){ toast("Type a key name first"); return; }
+          setAt(path.concat([k]), parseEdited(vIn.value)); syncRaw(); renderCurrent();
+        }));
+      } else {
+        var vIn2=textInput('new item, e.g. "text" or 42'); vIn2.style.width="200px";
+        addRow.appendChild(vIn2);
+        addRow.appendChild(btn("Add item", false, function(){ getAt(path).push(parseEdited(vIn2.value)); syncRaw(); renderCurrent(); }));
+      }
+      if(path.length) addRow.appendChild(btn("Remove this "+t, false, function(){ delAt(path); syncRaw(); renderCurrent(); }));
+      det.appendChild(addRow);
+      return det;
+    }
+    var r=el("div"); r.style.cssText="margin-left:16px;padding:3px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap";
+    var lab=el("b"); lab.textContent=label+": "; r.appendChild(lab);
+    var inp=textInput(""); inp.value=JSON.stringify(val); inp.style.width="230px"; inp.style.maxWidth="100%";
+    inp.setAttribute("data-tree-path", path.join("."));
+    inp.addEventListener("change", function(){ setAt(path, parseEdited(inp.value)); syncRaw(); });
+    r.appendChild(inp);
+    var chip=el("span","chip"); chip.textContent=t; r.appendChild(chip);
+    var rm=btn("✕", false, function(){ delAt(path); syncRaw(); renderCurrent(); }); rm.style.padding="2px 8px";
+    r.appendChild(rm);
+    return r;
+  }
+
+  /* ---- Table ---- */
+  function isPlainObj(x){ return x && typeof x==="object" && !Array.isArray(x); }
+  function findAoO(v, path, out){
+    if(Array.isArray(v) && v.length && v.every(isPlainObj)) out.push({path:path, rows:v});
+    if(Array.isArray(v)) v.forEach(function(x,i){ findAoO(x, path+"["+i+"]", out); });
+    else if(v && typeof v==="object") Object.keys(v).forEach(function(k){ findAoO(v[k], path+"."+k, out); });
+  }
+  function renderTable(){
+    var found=[]; findAoO(doc, "$", found);
+    if(!found.length){ viewWrap.innerHTML='<p style="color:var(--ink2);font-size:13.5px;margin:4px 0">No array of objects found in this document — the Table view needs one (e.g. <span class="mono">$.store.books</span>).</p>'; return; }
+    var wrap=el("div");
+    var choice=found[Math.min(tblChoice, found.length-1)];
+    if(found.length>1){
+      var sel=select(found.map(function(f,i){ return [String(i), f.path+" ("+f.rows.length+" rows)"]; }), String(Math.min(tblChoice, found.length-1)));
+      sel.addEventListener("change", function(){ tblChoice=+sel.value; tblSortKey=null; renderCurrent(); });
+      wrap.appendChild(field("Array to show", sel));
+    } else {
+      wrap.appendChild(el("p","","Showing <b class=\"mono\">"+esc(choice.path)+"</b> — "+choice.rows.length+" rows. Click a column header to sort."));
+    }
+    var keys=[]; choice.rows.forEach(function(o){ Object.keys(o).forEach(function(k){ if(keys.indexOf(k)===-1) keys.push(k); }); });
+    var rows=choice.rows.slice();
+    if(tblSortKey!=null){
+      rows.sort(function(a,b){
+        var x=a[tblSortKey], y=b[tblSortKey];
+        var nx=parseFloat(x), ny=parseFloat(y);
+        var cmp=(!isNaN(nx)&&!isNaN(ny)&&typeof x!=="boolean"&&typeof y!=="boolean")? nx-ny : String(x==null?"":x).localeCompare(String(y==null?"":y));
+        return tblSortAsc? cmp : -cmp;
+      });
+    }
+    var html='<div class="tbl-wrap"><table class="tbl"><thead><tr>'+keys.map(function(k){ return '<th><button type="button" data-sortkey="'+esc(k)+'" style="all:unset;cursor:pointer;font:inherit">'+esc(k)+(tblSortKey===k? (tblSortAsc?" ↑":" ↓"):"")+'</button></th>'; }).join("")+'</tr></thead><tbody>';
+    rows.slice(0,200).forEach(function(o){ html+="<tr>"+keys.map(function(k){ var v=o[k]; return "<td>"+esc(v==null?"":(typeof v==="object"? JSON.stringify(v): v))+"</td>"; }).join("")+"</tr>"; });
+    html+="</tbody></table></div>";
+    if(rows.length>200) html+='<p style="color:var(--ink2);font-size:13px;margin:8px 0 0">Showing first 200 of '+rows.length+' rows.</p>';
+    var tw=el("div"); tw.innerHTML=html; wrap.appendChild(tw);
+    $all("th button", tw).forEach(function(b){ b.addEventListener("click", function(){ var k=b.getAttribute("data-sortkey"); if(tblSortKey===k) tblSortAsc=!tblSortAsc; else { tblSortKey=k; tblSortAsc=true; } renderCurrent(); }); });
+    viewWrap.innerHTML=""; viewWrap.appendChild(wrap);
+  }
+
+  /* ---- Schema ---- */
+  function schemaOf(v){
+    if(v===null) return {type:"null"};
+    if(Array.isArray(v)){
+      var s={type:"array"};
+      if(v.length){
+        if(v.every(isPlainObj)){
+          var merged={type:"object", properties:{}, required:[]};
+          v.forEach(function(x){ Object.keys(x).forEach(function(k){ if(!(k in merged.properties)) merged.properties[k]=schemaOf(x[k]); }); });
+          merged.required=Object.keys(merged.properties); s.items=merged;
+        } else s.items=schemaOf(v[0]);
+      }
+      return s;
+    }
+    if(typeof v==="object"){ var props={}, req=[]; Object.keys(v).forEach(function(k){ props[k]=schemaOf(v[k]); req.push(k); }); return {type:"object", properties:props, required:req}; }
+    if(typeof v==="number") return {type: Number.isInteger(v)? "integer":"number"};
+    if(typeof v==="string"){ var s2={type:"string"}; if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) s2.format="email"; else if(/^https?:\/\//.test(v)) s2.format="uri"; else if(/^\d{4}-\d{2}-\d{2}/.test(v)) s2.format="date-time"; return s2; }
+    if(typeof v==="boolean") return {type:"boolean"};
+    return {};
+  }
+
+  /* ---- JSONPath ---- */
+  function jpTokens(path){
+    var s=String(path||"").trim();
+    if(!s || s.charAt(0)!=="$") return null;
+    s=s.slice(1); var out=[], i=0;
+    while(i<s.length){
+      if(s[i]==="." && s[i+1]==="."){
+        out.push(".."); i+=2;
+        var mk=/^[A-Za-z_$][\w$]*/.exec(s.slice(i));
+        if(mk){ out.push(mk[0]); i+=mk[0].length; continue; }
+        if(s[i]==="*"){ out.push("*"); i++; continue; }
+        if(s[i]==="[") continue;
+        return null;
+      }
+      if(s[i]==="."){
+        i++;
+        if(s[i]==="*"){ out.push("*"); i++; continue; }
+        var m2=/^[A-Za-z_$][\w$]*/.exec(s.slice(i));
+        if(!m2) return null;
+        out.push(m2[0]); i+=m2[0].length; continue;
+      }
+      if(s[i]==="["){
+        var j=s.indexOf("]", i); if(j<0) return null;
+        var inner=s.slice(i+1, j).trim();
+        if(inner==="*") out.push("*");
+        else if(/^(['"]).*\1$/.test(inner)) out.push(inner.slice(1,-1));
+        else if(/^\d+$/.test(inner)) out.push(inner);
+        else return null;
+        i=j+1; continue;
+      }
+      return null;
+    }
+    return out;
+  }
+  function jpApply(node, tok, out){
+    var v=node.value;
+    if(tok==="*"){
+      if(Array.isArray(v)) v.forEach(function(x,i){ out.push({path:node.path+"["+i+"]", value:x}); });
+      else if(v && typeof v==="object") Object.keys(v).forEach(function(k){ out.push({path:node.path+"."+k, value:v[k]}); });
+    } else if(/^\d+$/.test(tok)){
+      if(Array.isArray(v) && +tok<v.length) out.push({path:node.path+"["+tok+"]", value:v[+tok]});
+    } else if(v && typeof v==="object" && !Array.isArray(v) && tok in v){
+      out.push({path:node.path+"."+tok, value:v[tok]});
+    }
+  }
+  function jpEval(rootVal, toks){
+    var cur=[{path:"$", value:rootVal}];
+    for(var ti=0; ti<toks.length; ti++){
+      var tok=toks[ti];
+      if(tok===".."){
+        var nextTok=toks[++ti]; if(nextTok==null) return cur;
+        var expanded=[];
+        cur.forEach(function(n){ (function walk(v,pp){ expanded.push({path:pp, value:v}); if(Array.isArray(v)) v.forEach(function(x,i){ walk(x, pp+"["+i+"]"); }); else if(v && typeof v==="object") Object.keys(v).forEach(function(k){ walk(v[k], pp+"."+k); }); })(n.value, n.path); });
+        cur=[]; expanded.forEach(function(n){ jpApply(n, nextTok, cur); });
+        continue;
+      }
+      var next=[]; cur.forEach(function(n){ jpApply(n, tok, next); }); cur=next;
+    }
+    return cur;
+  }
+  function runJsonPath(){
+    var toks=jpTokens(qpQuery);
+    var resBox=$("#json-studio-jp-out");
+    if(!toks){ if(resBox) resBox.textContent="Could not parse that path. Try $.store.books[*].title, $.store.owner.name or $..title."; msg(viewMsg,"err","Could not parse that JSONPath."); return; }
+    var matches=jpEval(doc, toks);
+    if(resBox) resBox.textContent=matches.length? matches.map(function(m2){ return m2.path+"  →  "+JSON.stringify(m2.value); }).join("\n") : "No matches for that path.";
+    msg(viewMsg, matches.length? "ok":"info", matches.length+" match"+(matches.length===1?"":"es")+" for "+qpQuery+".");
+  }
+
+  /* ---- Diff ---- */
+  function diffLines(av, bv, path, lines){
+    var ta=dType(av), tb=dType(bv);
+    if(ta!==tb){ lines.push({t:"~", s:path+": "+JSON.stringify(av)+"  →  "+JSON.stringify(bv)+"  (type "+ta+" → "+tb+")"}); return; }
+    if(ta==="object"){
+      var keys={}; Object.keys(av).forEach(function(k){ keys[k]=1; }); Object.keys(bv).forEach(function(k){ keys[k]=1; });
+      Object.keys(keys).forEach(function(k){
+        var p2=path+"."+k;
+        if(!(k in av)) lines.push({t:"+", s:p2+": "+JSON.stringify(bv[k])});
+        else if(!(k in bv)) lines.push({t:"-", s:p2+": "+JSON.stringify(av[k])});
+        else diffLines(av[k], bv[k], p2, lines);
+      });
+      return;
+    }
+    if(ta==="array"){
+      var n=Math.max(av.length, bv.length);
+      for(var i=0;i<n;i++){ var p3=path+"["+i+"]"; if(i>=av.length) lines.push({t:"+", s:p3+": "+JSON.stringify(bv[i])}); else if(i>=bv.length) lines.push({t:"-", s:p3+": "+JSON.stringify(av[i])}); else diffLines(av[i], bv[i], p3, lines); }
+      return;
+    }
+    if(av!==bv) lines.push({t:"~", s:path+": "+JSON.stringify(av)+"  →  "+JSON.stringify(bv)});
+  }
+  function runDiff(){
+    var outEl=$("#json-studio-diff-out");
+    var bVal=($("#json-studio-diff-b")||{}).value||"";
+    var vb;
+    try{ vb=JSON.parse(bVal); }catch(e){ if(outEl) outEl.textContent=""; msg(viewMsg,"err","Second JSON is invalid: "+e.message+errLineCol(e,bVal)); return; }
+    var lines=[]; diffLines(doc, vb, "$", lines);
+    var added=lines.filter(function(x){return x.t==="+";}).length, removed=lines.filter(function(x){return x.t==="-";}).length, changed=lines.filter(function(x){return x.t==="~";}).length;
+    if(outEl) outEl.textContent=lines.length? lines.map(function(x){ return x.t+" "+x.s; }).join("\n") : "No differences — the two documents are structurally identical.";
+    msg(viewMsg, lines.length? "info":"ok", lines.length? added+" added · "+removed+" removed · "+changed+" changed." : "Identical documents.");
+  }
+
+  /* ---- Exports ---- */
+  function yamlScalar(v){
+    if(v===null) return "null";
+    if(typeof v==="number"||typeof v==="boolean") return String(v);
+    var s=String(v);
+    if(s==="" || /^\s|\s$/.test(s) || /[:#\-\?\[\]{},&*!|>'"%@`]/.test(s.charAt(0)) || s.indexOf(": ")>-1 || s.indexOf(" #")>-1 || /^(true|false|null|~|yes|no|on|off)$/i.test(s) || /^-?\d+(\.\d+)?$/.test(s)) return JSON.stringify(s);
+    return s;
+  }
+  function yamlKey(k){
+    return /^[A-Za-z_][A-Za-z0-9_-]*$/.test(k)? k : JSON.stringify(k);
+  }
+  function yamlLines(v, ind, out){
+    var pad=new Array(ind+1).join("  ");
+    if(v && typeof v==="object"){
+      if(Array.isArray(v)){
+        if(!v.length){ out.push(pad+"[]"); return; }
+        v.forEach(function(x){
+          if(x && typeof x==="object"){ out.push(pad+"-"); yamlLines(x, ind+1, out); }
+          else out.push(pad+"- "+yamlScalar(x));
+        });
+        return;
+      }
+      var keys=Object.keys(v);
+      if(!keys.length){ out.push(pad+"{}"); return; }
+      keys.forEach(function(k){
+        var x=v[k];
+        if(x && typeof x==="object"){ out.push(pad+yamlKey(k)+":"); yamlLines(x, ind+1, out); }
+        else out.push(pad+yamlKey(k)+": "+yamlScalar(x));
+      });
+      return;
+    }
+    out.push(pad+yamlScalar(v));
+  }
+  function toYaml(v){ var out=[]; yamlLines(v, 0, out); return out.join("\n")+"\n"; }
+  function toCsv(){
+    var target=null;
+    if(Array.isArray(doc) && doc.length && doc.every(isPlainObj)) target={rows:doc};
+    else { var found=[]; findAoO(doc, "$", found); target=found[0]||null; }
+    if(!target) throw new Error("CSV export needs an array of objects — none found in this document.");
+    var keys=[]; target.rows.forEach(function(o){ Object.keys(o).forEach(function(k){ if(keys.indexOf(k)===-1) keys.push(k); }); });
+    var rows=[keys];
+    target.rows.forEach(function(o){ rows.push(keys.map(function(k){ var v=o[k]; if(v==null) return ""; if(typeof v==="object") return JSON.stringify(v); return v; })); });
+    return dEmitCsv(rows, ",", "minimal");
+  }
+  function pascal(s){ return String(s).split(/[^A-Za-z0-9]+/).filter(Boolean).map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1); }).join("")||"Value"; }
+  function toTypeScript(){
+    var ifaces={}, order=[];
+    function typeFor(v, hint){
+      if(v===null) return "null";
+      if(Array.isArray(v)){ if(!v.length) return "unknown[]"; var ts=[]; v.forEach(function(it){ var t=typeFor(it, hint); if(ts.indexOf(t)===-1) ts.push(t); }); return (ts.length>1? "("+ts.join(" | ")+")" : ts[0])+"[]"; }
+      if(typeof v==="object"){
+        var name=pascal(hint||"Root");
+        if(!ifaces[name]){
+          ifaces[name]={}; order.push(name);
+          Object.keys(v).forEach(function(k){ ifaces[name][k]=typeFor(v[k], k); });
+        } else {
+          Object.keys(v).forEach(function(k){
+            var t=typeFor(v[k], k);
+            if(!(k in ifaces[name])) ifaces[name][k]=t;
+            else if(ifaces[name][k]!==t && ifaces[name][k].indexOf(t)===-1) ifaces[name][k]+=" | "+t;
+          });
+        }
+        return name;
+      }
+      if(typeof v==="number") return "number";
+      if(typeof v==="string") return "string";
+      if(typeof v==="boolean") return "boolean";
+      return "unknown";
+    }
+    var rootType=typeFor(doc, "Root");
+    var names=order.slice();
+    names.sort(function(a,b){ return a==="Root"? -1 : b==="Root"? 1 : 0; });
+    var lines=[];
+    if(!(doc && typeof doc==="object" && !Array.isArray(doc))) lines.push("type Root = "+rootType+";\n");
+    names.forEach(function(name){
+      lines.push("interface "+name+" {");
+      Object.keys(ifaces[name]).forEach(function(k){ var key=/^[A-Za-z_$][\w$]*$/.test(k)? k : JSON.stringify(k); lines.push("  "+key+": "+ifaces[name][k]+";"); });
+      lines.push("}"); lines.push("");
+    });
+    return lines.join("\n").trim()+"\n";
+  }
+  function doExport(kind){
+    if(!doc){ msg(viewMsg,"err","Paste valid JSON first."); return; }
+    try{
+      if(kind==="csv"){ exp={text:toCsv(), name:"studio-export.csv", type:"text/csv;charset=utf-8"}; }
+      else if(kind==="yaml"){ exp={text:toYaml(doc), name:"studio-export.yaml", type:"text/yaml;charset=utf-8"}; }
+      else { exp={text:toTypeScript(), name:"studio-types.ts", type:"text/plain;charset=utf-8"}; }
+    }catch(e){ msg(viewMsg,"err",e.message); return; }
+    var outEl=$("#json-studio-export-out");
+    if(outEl) outEl.textContent=exp.text;
+    var dl=$("#json-studio-export-dl"); if(dl) dl.hidden=false;
+    var cp=$("#json-studio-export-cp"); if(cp) cp.hidden=false;
+    msg(viewMsg,"ok","Export ready — "+exp.text.length+" characters.");
+  }
+
+  /* ---- view renderer ---- */
+  function renderCurrent(){
+    hideMsg(viewMsg);
+    if(currentView==="raw"){
+      viewWrap.innerHTML="";
+      if(!doc){ needDoc(); return; }
+      var o=outBox(); o.textContent=JSON.stringify(sortCb.checked? dSortDeep(doc): doc, null, indentVal());
+      viewWrap.appendChild(el("p","","Formatted JSON (read-only — edit in the textarea above)."));
+      viewWrap.appendChild(o);
+      return;
+    }
+    if(!needDoc()) return;
+    if(currentView==="tree"){
+      viewWrap.innerHTML="";
+      viewWrap.appendChild(el("p","","Click a value to edit it — changes update the Raw JSON above. Add keys/items or remove nodes with the buttons."));
+      viewWrap.appendChild(treeNode(doc, "$", []));
+      return;
+    }
+    if(currentView==="table"){ renderTable(); return; }
+    if(currentView==="schema"){
+      viewWrap.innerHTML="";
+      var body=schemaOf(doc);
+      var out={"$schema":"http://json-schema.org/draft-07/schema#", title:"Root"};
+      Object.keys(body).forEach(function(k){ out[k]=body[k]; });
+      var o2=outBox(); o2.textContent=JSON.stringify(out, null, 2);
+      viewWrap.appendChild(el("p","","Inferred JSON Schema — every key seen is marked required; array items use the merged shape of all elements."));
+      viewWrap.appendChild(o2);
+      return;
+    }
+    if(currentView==="jsonpath"){
+      viewWrap.innerHTML="";
+      var qp=textInput("e.g. $.store.books[*].title"); qp.value=qpQuery;
+      qp.addEventListener("input", function(){ qpQuery=qp.value; });
+      viewWrap.appendChild(field("JSONPath query", qp));
+      qp.id="json-studio-jp";
+      var qr=btnRow();
+      qr.appendChild(btn("Run query", true, runJsonPath));
+      qr.appendChild(btn("Try $.store.books[*].title", false, function(){ qpQuery="$.store.books[*].title"; qp.value=qpQuery; runJsonPath(); }));
+      qr.appendChild(btn("Try $..title", false, function(){ qpQuery="$..title"; qp.value=qpQuery; runJsonPath(); }));
+      viewWrap.appendChild(qr);
+      var ro=outBox(); ro.id="json-studio-jp-out"; viewWrap.appendChild(ro);
+      runJsonPath();
+      return;
+    }
+    if(currentView==="diff"){
+      viewWrap.innerHTML="";
+      var b=area("Paste the second JSON here…"); b.value=diffBText;
+      b.addEventListener("input", function(){ diffBText=b.value; runDiff(); });
+      viewWrap.appendChild(field("Second JSON", b));
+      b.id="json-studio-diff-b";
+      var dr=btnRow();
+      dr.appendChild(btn("Compare", true, runDiff));
+      dr.appendChild(btn("Swap sides", false, function(){ var t=input.value; input.value=b.value; b.value=t; diffBText=b.value; parse(); runDiff(); }));
+      viewWrap.appendChild(dr);
+      var dOut=outBox(); dOut.id="json-studio-diff-out"; viewWrap.appendChild(dOut);
+      runDiff();
+      return;
+    }
+  }
+
+  /* ---- exports UI ---- */
+  p.appendChild(el("h3","","Export"));
+  var exRow=btnRow();
+  exRow.appendChild(btn("Export CSV", false, function(){ doExport("csv"); }));
+  exRow.appendChild(btn("Export YAML", false, function(){ doExport("yaml"); }));
+  exRow.appendChild(btn("Export TypeScript", false, function(){ doExport("ts"); }));
+  p.appendChild(exRow);
+  var exOut=outBox(); exOut.id="json-studio-export-out"; p.appendChild(exOut);
+  var exActs=btnRow();
+  var cpB=btn("Copy export", false, function(){ if(exp.text) copyText(exp.text); }); cpB.id="json-studio-export-cp"; cpB.hidden=true;
+  var dlB=btn("Download export", true, function(){ if(exp.text) downloadText(exp.text, exp.name, exp.type); }); dlB.id="json-studio-export-dl"; dlB.hidden=true;
+  exActs.appendChild(cpB); exActs.appendChild(dlB);
+  p.appendChild(exActs);
+  p.appendChild(viewMsg);
+  root.appendChild(p);
+  indentSel.addEventListener("change", function(){ formatDoc(false); });
+  sortCb.addEventListener("change", function(){ formatDoc(false); });
+  input.addEventListener("input", parse);
+  fi.addEventListener("change", function(){ var f=fi.files[0]; if(f) f.text().then(function(t){ input.value=t; parse(); }); });
+  window.__acceptDropped=function(f){ f.text().then(function(t){ input.value=t; parse(); toast("Loaded “"+f.name+"”"); }); };
+  parse();
+  /* Preset: {mode:"tree"} (json-viewer alias) — open the Tree view and expand every node. */
   if(preset && preset.mode==="tree"){
+    setView("tree");
     var ds=root.querySelectorAll("details");
     for(var i=0;i<ds.length;i++) ds[i].open=true;
     if(ds.length) ds[0].scrollIntoView({block:"nearest"});

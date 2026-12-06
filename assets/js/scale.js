@@ -55,7 +55,7 @@ function allURLs(){
   return out;
 }
 
-/* Total sitemap URLs: home + 12 categories + every tool slug (371 real tools
+/* Total sitemap URLs: home + 12 categories + every tool slug (375 real tools
    + 184 aliases, which keep their URLs) in 22 locales, + contact & privacy. */
 function totalURLCount(){
   return (1 + CAT_ORDER.length + DIRECTORY.length) * LOCALES.length + 2;
