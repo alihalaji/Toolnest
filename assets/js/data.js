@@ -644,16 +644,3 @@ var DIRMAP = {};
  DIRECTORY.forEach(function(d){ DIRMAP[d[0]]=d[1]; });
 
 
-var PHASES = [
- {n:"Phase 0", t:"Platform", d:"Registry, tool shell, design system, ⌘K search, universal drop zone, themes.", c:"0 tools", done:true},
- {n:"Phase 1", t:"MVP", d:"The 24 most-used tools, one per engine family, public launch.", c:"24 tools", done:true},
- {n:"Phase 2", t:"Text", d:"Case, cleanup, extractors, markdown, counters and fancy text — the complete 68-tool Text listing.", c:"+67 · 91 total", done:true},
- {n:"Phase 3", t:"Data", d:"The complete CSV / JSON family: studios, converters, validators, charts, SQL, mock data, YAML and statistics.", c:"+34 · 125 total", done:true},
- {n:"Phase 4", t:"Developer", d:"Encoders, decoders, formatters, playgrounds, JWT, hashing, cron, HTTP, IP and CSS tools — the complete 134-tool Developer listing.", c:"+95 · 220 total", done:true},
- {n:"Phase 5", t:"Utilities", d:"Converters, money & maths calculators, date & time tools, live timers, QR & barcodes, random generators and sound tools — the complete 91-tool Utilities listing.", c:"+81 · 301 total", done:true},
- {n:"Phase 6", t:"Images", d:"Batch tools, filters & effects, colour extraction, converters for every format pair, mockups & frames, GIF tools, background removal and image generators — the complete 99-tool Images listing.", c:"+88 · 389 total", done:true},
- {n:"Phase 7", t:"PDF & Files", d:"The complete PDF suite: studio, viewer, organiser, stamps, redaction, booklet & N-up imposition, DOCX / PPTX to PDF, page rendering — plus ZIP, encryption, duplicate-finding and file inspection.", c:"+61 · 450 total", done:true},
- {n:"Phase 8", t:"Design, Business, Social", d:"Design generators (palettes, gradients, shadows, glass / neu / brutalism, buttons, blobs), printable business documents (invoices, quotes, receipts, orders, credit notes) with live totals, marketing calculators, and platform-sized social images plus caption & thread tools.", c:"+55 · 505 total", done:true},
- {n:"Phase 9", t:"Security & Media", d:"The crypto finish (passphrases, PINs, random hex / Base64, JWT inspector with HMAC verification, byte-level EXIF viewing & stripping) plus the full audio / video suite: WAV DSP (trim, tempo, pitch, normalize, silence removal, spectrogram), frame tools, real-time video re-encoding, and mic / webcam / screen recorders.", c:"+42 tools", done:true},
- {n:"Phase 10", t:"Scale — this page", d:"21 languages on top of English: the full interface, category and tool names and search localised in 22 locales (RTL for Arabic & Urdu), a language route for every tool, category and home page, per-page localised titles, descriptions, 22-way hreflang and JSON-LD, and a sitemap generated from the live registry — 375 tools become 12,586 URLs.", c:"12,586 URLs", done:true, now:true}
-];

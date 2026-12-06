@@ -256,7 +256,7 @@ function renderDirectory(){
       '<span class="chip">'+esc(locCat(primary))+'</span>'+
       (d[1].length>1?'<span class="chip more">+'+(d[1].length-1)+' more</span>':"");
     if(live){ var b=el("button","dr-open",L("openTool")); b.type="button"; b.addEventListener("click", function(){ location.hash=toolHash(slug); }); row.appendChild(b); }
-    else row.appendChild(el("span","dr-soon","Planned — see roadmap"));
+    else row.appendChild(el("span","dr-soon","Planned"));
     list.appendChild(row);
   });
   if(!res.length) list.appendChild(el("div","dir-row",'<span style="color:var(--ink2)">No tools match that search.</span>'));
@@ -271,18 +271,6 @@ function renderDirectory(){
 $("#dirSearch").addEventListener("input", function(){ dirLimit=60; renderDirectory(); });
 
 $("#dirCat").addEventListener("change", function(){ dirLimit=60; renderDirectory(); });
-
-
-/* ================= HOME: ROADMAP ================= */
-(function(){
-  var road=$("#road");
-  PHASES.forEach(function(p){
-    var row=el("div","road-row"+(p.now?" now":""));
-    row.innerHTML='<span class="ph">'+esc(p.n)+'</span><span><h3>'+esc(p.t)+'</h3><p>'+esc(p.d)+'</p></span>'+
-      (p.now?'<span class="chip live"><span class="dot"></span>YOU ARE HERE</span>':p.done?'<span class="chip">BUILT INTO THIS PAGE</span>':'<span class="chip">'+esc(p.c)+'</span>');
-    road.appendChild(row);
-  });
-})();
 
 
 /* ================= DROP ZONE ROUTING ================= */

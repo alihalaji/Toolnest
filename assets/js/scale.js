@@ -146,16 +146,6 @@ function renderBento10(){
   });
 }
 
-function renderRoad10(){
-  var road = $("#road"); if(!road) return; road.innerHTML = "";
-  PHASES.forEach(function(p){
-    var row = el("div","road-row"+(p.now?" now":""));
-    row.innerHTML = '<span class="ph">'+esc(p.n)+'</span><span><h3>'+esc(p.t)+'</h3><p>'+esc(p.d)+'</p></span>'+
-      (p.now ? '<span class="chip live"><span class="dot"></span>'+esc(L("hereChip"))+'</span>' : p.done ? '<span class="chip">'+esc(L("builtChip"))+'</span>' : '<span class="chip">'+esc(p.c)+'</span>');
-    road.appendChild(row);
-  });
-}
-
 function rebuildDirCat(){
   var sel = $("#dirCat"); if(!sel) return;
   var val = sel.value;
@@ -198,7 +188,6 @@ function applyLocale(){
   setText("#catsT", L("catsT")); setText("#catsD", L("catsD"));
   setText("#dirT", L("dirT")); setText("#dirD", L("dirD"));
   var ds = $("#dirSearch"); if(ds) ds.placeholder = L("dirPh");
-  setText("#roadT", L("roadT")); setText("#roadD", L("roadD"));
   setText("#langT", L("langT")); setText("#langD", L("langD"));
   setText("#smT", L("smT")); setText("#smD", L("smD"));
   setText("#backHome", L("back")); setText("#freeLine", L("freeLine")); setText("#relT", L("related"));
@@ -208,7 +197,7 @@ function applyLocale(){
   var sms = $("#smSearch"); if(sms) sms.placeholder = L("smPh");
   var sml = $("#smLang"); if(sml && sml.options.length) sml.options[0].textContent = L("allLangs");
   if(typeof syncLangPicker==="function") syncLangPicker();
-  rebuildDirCat(); renderLiveCards(); renderDirectory(); renderBento10(); renderRoad10(); renderLangGrid(); renderSM();
+  rebuildDirCat(); renderLiveCards(); renderDirectory(); renderBento10(); renderLangGrid(); renderSM();
   if(currentTool){
     var t = currentTool;
     $("#toolName").textContent = locName(t);
@@ -328,8 +317,6 @@ function syncNav(page){
   if(toolsSlot && dirSec) toolsSlot.appendChild(dirSec);
   var moreSlot = $("#moreSlot");
   if(moreSlot){ var lgSec = $("#languages"); if(lgSec) moreSlot.appendChild(lgSec); var seoSec = $("#seo"); if(seoSec) moreSlot.appendChild(seoSec); }
-  var roadSlot = $("#roadSlot"), roadSec = $("#roadmap");
-  if(roadSlot && roadSec) roadSlot.appendChild(roadSec);
   $all("[data-route]").forEach(function(a){
     a.addEventListener("click", function(e){
       var r = a.getAttribute("data-route");
